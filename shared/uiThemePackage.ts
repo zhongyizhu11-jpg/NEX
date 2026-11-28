@@ -28,7 +28,18 @@ export const BUILTIN_UI_THEME_IDS = ["classic", "pearl", "liquid-glass"] as cons
 type BuiltinUiThemeId = typeof BUILTIN_UI_THEME_IDS[number];
 
 /** 官方主题库里的那几套（原来都是内置的）。顺序就是主题库里的显示顺序。 */
-export const OFFICIAL_UI_THEME_IDS = ["deepspace", "gilt", "rose", "cinnabar", "indigo"] as const;
+export const OFFICIAL_UI_THEME_IDS = ["deepspace", "gilt", "rose", "cinnabar", "indigo", "hive", "graphite", "bloom", "mica"] as const;
+
+/**
+ * 照 NectarLink（github.com/thtbee/nectarlink，设计令牌 CC-BY-4.0）做的四套（2.3.562）：蜂巢 / 石墨 / 绽放 / 云母。
+ * 它们在桌面上换外壳 —— 左边一条竖向导航栏、顶栏上是页面大标题（client/src/components/DashboardLayout.tsx 的 renderRail），
+ * 认的就是这几个 id。样式由 scripts/build-nectar-themes.mjs 从同一份令牌生成到 themes/official/<id>/。
+ */
+export const RAIL_LAYOUT_UI_THEME_IDS = ["hive", "graphite", "bloom", "mica"] as const;
+
+export function isRailLayoutUiTheme(id: string | null | undefined): boolean {
+  return (RAIL_LAYOUT_UI_THEME_IDS as readonly string[]).includes(String(id || ""));
+}
 
 /**
  * 2.3.526 加进主题库、2.3.528 又撤掉的三套（控制台 / 精修 / 深色运维）：在手机上和经典几乎一样，

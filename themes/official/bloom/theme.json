@@ -1,0 +1,22 @@
+{
+  "apiVersion": 1,
+  "id": "bloom",
+  "name": "绽放",
+  "version": "1.0.0",
+  "description": "照 NectarLink 的 Bloom（它的默认主题）：克制的 Material You，整套底色从一个种子色调出来 —— 这里的种子就是「默认配色」，没选时是蜜色。大圆角、填色卡片不描边、胶囊按钮，只在有意义的地方上色。左边竖向导航栏、顶栏大标题。",
+  "author": "NEX",
+  "homepage": "https://github.com/zhongyizhu11-jpg/NEX",
+  "stylesheet": "theme.css",
+  "preview": {
+    "light": {
+      "page": "#fff8f3",
+      "card": "#f5ece4",
+      "accent": "#8a5100"
+    },
+    "dark": {
+      "page": "#17130e",
+      "card": "#241f1a",
+      "accent": "#ffb95f"
+    }
+  }
+}

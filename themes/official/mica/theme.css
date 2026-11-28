@@ -1,0 +1,265 @@
+/*
+  ── 界面主题「云母」（设置 › 个性化 › 主题管理 › 官方主题库）──
+
+  由 scripts/build-nectar-themes.mjs 生成，别手改：改那个脚本再跑一遍。
+
+  照 NectarLink（https://github.com/thtbee/nectarlink），设计令牌 docs/design/tokens.json 以 CC-BY-4.0 授权，上游提交 e9b5b9ff。
+  颜色、圆角、字体、阴影取自它的设计令牌；字体 Figtree / Instrument Serif / Space Mono 为 SIL OFL 1.1
+  （许可证在包里的 OFL-*.txt）。没有使用 NectarLink 的代码、名字和 logo。
+
+  照 NectarLink 的 Fluent（Windows 11 / WinUI 3 的样子）：Mica 底上一条导航栏，页面是一整层带 8px 左上圆角和发丝描边的面板，卡片 8px 圆角、细描边、不投影，控件 4px 圆角，开关是 WinUI 的样式。强调色跟「默认配色」走（相当于系统强调色），没选时是 Windows 蓝。
+*/
+
+
+html[data-ui-theme="mica"] {
+  --fx-font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+  --fx-font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+  --fx-font-mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  --fx-l0-page: #F3F3F3;
+  --fx-canvas: #F3F3F3;
+  --fx-l1-surface: #FBFBFB;
+  --fx-surface: #FBFBFB;
+  --fx-card-fill: #FBFBFB;
+  --fx-raised: #F9F9F9;
+  --fx-l2-group: #F3F3F3;
+  --fx-l3-control: #F9F9F9;
+  --fx-l3-control-fill: #ECECEC;
+  --fx-sidebar: transparent;
+  --fx-hover: color-mix(in srgb, #1A1A1A 6%, transparent);
+  --fx-pressed: color-mix(in srgb, #1A1A1A 10%, transparent);
+  --fx-stroke-weak: color-mix(in srgb, #E5E5E5 70%, transparent);
+  --fx-stroke-base: #E5E5E5;
+  --fx-stroke: #E5E5E5;
+  --fx-stroke-strong: #8A8A8A;
+  --fx-control-stroke: #E5E5E5;
+  --fx-card-stroke: #E5E5E5;
+  --fx-text: #1A1A1A;
+  --fx-text-secondary: #5D5D5D;
+  --fx-text-muted: color-mix(in srgb, #5D5D5D 82%, #F3F3F3);
+  --fx-muted: color-mix(in srgb, #5D5D5D 82%, #F3F3F3);
+  --fx-text-inverse: #F3F3F3;
+  --fx-accent: #005FB8;
+  --fx-accent-strong: #005FB8;
+  --fx-accent-fill: #005FB8;
+  --fx-primary-fill: #005FB8;
+  --fx-primary-fill-hover: color-mix(in srgb, #005FB8 86%, #1A1A1A);
+  --fx-on-accent: #FFFFFF;
+  --fx-primary-text: #FFFFFF;
+  --fx-accent-fill-foreground: #FFFFFF;
+  --fx-primary-gradient: linear-gradient(0deg, #005FB8, #005FB8);
+  --fx-primary-gradient-hover: linear-gradient(0deg, color-mix(in srgb, #005FB8 86%, #1A1A1A), color-mix(in srgb, #005FB8 86%, #1A1A1A));
+  --fx-accent-soft: color-mix(in srgb, #005FB8 12%, transparent);
+  --fx-primary-stroke: color-mix(in srgb, #005FB8 60%, transparent);
+  --fx-focus-ring: color-mix(in srgb, #005FB8 45%, transparent);
+  --fx-brand: #005FB8;
+  --fx-brand-soft: #E6EEF7;
+  --fx-primary-shadow: none;
+  --fx-primary-sheen: none;
+  --fx-healthy: #0F7B0F;
+  --fx-healthy-text: #0F7B0F;
+  --fx-healthy-soft: color-mix(in srgb, #0F7B0F 12%, transparent);
+  --fx-health-good: #0F7B0F;
+  --fx-network-active: #0F7B0F;
+  --fx-warn: #945700;
+  --fx-warn-text: #945700;
+  --fx-warn-soft: color-mix(in srgb, #945700 12%, transparent);
+  --fx-health-warning: #945700;
+  --fx-down: #C42B1C;
+  --fx-down-text: #C42B1C;
+  --fx-down-fill: #C42B1C;
+  --fx-down-soft: color-mix(in srgb, #C42B1C 12%, transparent);
+  --fx-health-critical: #C42B1C;
+  --fx-network-down: #C42B1C;
+  --fx-elevation-card: none;
+  --fx-elevation-control: none;
+  --fx-elevation-flat: none;
+  --fx-elevation-popover: 0 16px 40px -12px rgb(0 0 0 / 18%), 0 0 0 1px #E5E5E5;
+  --fx-elevation-modal: 0 24px 60px -20px rgb(0 0 0 / 18%), 0 1px 2px rgb(0 0 0 / 6%);
+  --fx-glass: color-mix(in srgb, #F3F3F3 86%, transparent);
+  --fx-glass-strong: color-mix(in srgb, #F3F3F3 94%, transparent);
+  --fx-glass-blur: saturate(140%) blur(12px);
+  --fx-radius-control: 4px;
+  --fx-radius-card: 8px;
+  --fx-radius-surface: 8px;
+  --fx-radius-modal: 8px;
+  --fx-radius-inner: 4px;
+  --fx-nl-stage: #f9f9f9;
+  --fx-nl-rail-active-bg: color-mix(in srgb, #1A1A1A 6%, transparent);
+  --fx-nl-rail-active-fg: #1A1A1A;
+  --fx-nl-brand-bg: transparent;
+}
+html.dark[data-ui-theme="mica"] {
+  --fx-l0-page: #202020;
+  --fx-canvas: #202020;
+  --fx-l1-surface: #2B2B2B;
+  --fx-surface: #2B2B2B;
+  --fx-card-fill: #2B2B2B;
+  --fx-raised: #323232;
+  --fx-l2-group: #202020;
+  --fx-l3-control: #323232;
+  --fx-l3-control-fill: #3A3A3A;
+  --fx-sidebar: transparent;
+  --fx-hover: color-mix(in srgb, #FFFFFF 8%, transparent);
+  --fx-pressed: color-mix(in srgb, #FFFFFF 12%, transparent);
+  --fx-stroke-weak: color-mix(in srgb, #333333 70%, transparent);
+  --fx-stroke-base: #333333;
+  --fx-stroke: #333333;
+  --fx-stroke-strong: #9A9A9A;
+  --fx-control-stroke: #333333;
+  --fx-card-stroke: #333333;
+  --fx-text: #FFFFFF;
+  --fx-text-secondary: #C5C5C5;
+  --fx-text-muted: color-mix(in srgb, #C5C5C5 82%, #202020);
+  --fx-muted: color-mix(in srgb, #C5C5C5 82%, #202020);
+  --fx-text-inverse: #202020;
+  --fx-accent: #60CDFF;
+  --fx-accent-strong: #60CDFF;
+  --fx-accent-fill: #60CDFF;
+  --fx-primary-fill: #60CDFF;
+  --fx-primary-fill-hover: color-mix(in srgb, #60CDFF 86%, #FFFFFF);
+  --fx-on-accent: #000000;
+  --fx-primary-text: #000000;
+  --fx-accent-fill-foreground: #000000;
+  --fx-primary-gradient: linear-gradient(0deg, #60CDFF, #60CDFF);
+  --fx-primary-gradient-hover: linear-gradient(0deg, color-mix(in srgb, #60CDFF 86%, #FFFFFF), color-mix(in srgb, #60CDFF 86%, #FFFFFF));
+  --fx-accent-soft: color-mix(in srgb, #60CDFF 18%, transparent);
+  --fx-primary-stroke: color-mix(in srgb, #60CDFF 60%, transparent);
+  --fx-focus-ring: color-mix(in srgb, #60CDFF 45%, transparent);
+  --fx-brand: #60CDFF;
+  --fx-brand-soft: #283844;
+  --fx-primary-shadow: none;
+  --fx-primary-sheen: none;
+  --fx-healthy: #6CCB5F;
+  --fx-healthy-text: #6CCB5F;
+  --fx-healthy-soft: color-mix(in srgb, #6CCB5F 18%, transparent);
+  --fx-health-good: #6CCB5F;
+  --fx-network-active: #6CCB5F;
+  --fx-warn: #FCE100;
+  --fx-warn-text: #FCE100;
+  --fx-warn-soft: color-mix(in srgb, #FCE100 18%, transparent);
+  --fx-health-warning: #FCE100;
+  --fx-down: #FF99A4;
+  --fx-down-text: #FF99A4;
+  --fx-down-fill: #FF99A4;
+  --fx-down-soft: color-mix(in srgb, #FF99A4 18%, transparent);
+  --fx-health-critical: #FF99A4;
+  --fx-network-down: #FF99A4;
+  --fx-elevation-card: none;
+  --fx-elevation-control: none;
+  --fx-elevation-flat: none;
+  --fx-elevation-popover: 0 16px 40px -12px rgb(0 0 0 / 60%), 0 0 0 1px #333333;
+  --fx-elevation-modal: 0 32px 80px -24px rgb(0 0 0 / 70%), 0 0 0 1px #333333;
+  --fx-glass: color-mix(in srgb, #202020 86%, transparent);
+  --fx-glass-strong: color-mix(in srgb, #202020 94%, transparent);
+  --fx-glass-blur: saturate(140%) blur(12px);
+  --fx-radius-control: 4px;
+  --fx-radius-card: 8px;
+  --fx-radius-surface: 8px;
+  --fx-radius-modal: 8px;
+  --fx-radius-inner: 4px;
+  --fx-nl-stage: #272727;
+  --fx-nl-rail-active-bg: color-mix(in srgb, #FFFFFF 9%, transparent);
+  --fx-nl-rail-active-fg: #FFFFFF;
+  --fx-nl-brand-bg: transparent;
+}
+/* 圆角：精简外壳在 body 上另写了一套（compact.css 的 html:root body），这里同样写在 body 上才压得过；--radius 是 shadcn 组件用的 */
+html[data-ui-theme="mica"], html[data-ui-theme="mica"] body {
+  --fx-radius-control: 4px;
+  --fx-radius-card: 8px;
+  --fx-radius-surface: 8px;
+  --fx-radius-modal: 8px;
+  --radius: 8px;
+}
+
+/* ── 外壳：左边竖向导航栏 + 顶栏大标题 + 台面（只在桌面；手机上 renderRail 不渲染） ───────────────── */
+html[data-ui-theme="mica"] { --fx-nl-rail: 84px; font-family: var(--fx-font); }
+html[data-ui-theme="mica"] body { background: var(--fx-l0-page); }
+html[data-ui-theme="mica"] .fx-nl-rail {
+  position: fixed; inset: 0 auto 0 0; z-index: calc(var(--fx-z-sticky, 20) + 1);
+  display: flex; width: var(--fx-nl-rail); flex-direction: column; align-items: center; gap: 14px;
+  padding: 14px 0 14px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+  background: var(--fx-sidebar);
+}
+html[data-ui-theme="mica"] .fx-nl-rail::-webkit-scrollbar { display: none; }
+html[data-ui-theme="mica"] .fx-nl-rail-brand {
+  display: grid; width: 48px; height: 48px; flex: none; place-items: center; border: 0; cursor: pointer;
+  border-radius: calc(var(--fx-radius-card) * 0.75); background: var(--fx-nl-brand-bg);
+}
+html[data-ui-theme="mica"] .fx-nl-rail-brand img, html[data-ui-theme="mica"] .fx-nl-rail-brand > div, html[data-ui-theme="mica"] .fx-nl-rail-brand > span { width: 28px; height: 28px; }
+html[data-ui-theme="mica"] .fx-nl-rail-items { display: flex; width: 100%; flex: 1 1 auto; flex-direction: column; align-items: center; gap: 6px; padding-top: 10px; }
+html[data-ui-theme="mica"] .fx-nl-rail-foot { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+html[data-ui-theme="mica"] .fx-nl-rail-item {
+  display: flex; width: 76px; flex-direction: column; align-items: center; gap: 4px; padding: 2px 0 4px;
+  border: 0; background: none; cursor: pointer; color: var(--fx-text-secondary);
+  font: 500 12px/1.25 var(--fx-font);
+}
+html[data-ui-theme="mica"] .fx-nl-rail-icon {
+  position: relative; display: grid; width: 56px; height: 34px; place-items: center;
+  border-radius: var(--fx-nl-pill-radius, 17px); transition: background-color 120ms ease, color 120ms ease;
+}
+html[data-ui-theme="mica"] .fx-nl-rail-item:hover .fx-nl-rail-icon { background: var(--fx-hover); }
+html[data-ui-theme="mica"] .fx-nl-rail-item:focus-visible { outline: none; }
+html[data-ui-theme="mica"] .fx-nl-rail-item:focus-visible .fx-nl-rail-icon { box-shadow: 0 0 0 2px var(--fx-focus-ring, var(--fx-primary-stroke)); }
+html[data-ui-theme="mica"] .fx-nl-rail-item[data-active] { color: var(--fx-text); font-weight: 600; }
+html[data-ui-theme="mica"] .fx-nl-rail-item[data-active] .fx-nl-rail-icon { background: var(--fx-nl-rail-active-bg); color: var(--fx-nl-rail-active-fg); }
+html[data-ui-theme="mica"] .fx-nl-rail-label { max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-ui-theme="mica"] .fx-nl-rail-badge {
+  position: absolute; top: -3px; right: 4px; min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 9px; background: var(--fx-down-fill); color: var(--fx-on-error, #fff);
+  font: 600 10px/17px var(--fx-font); text-align: center;
+}
+html[data-ui-theme="mica"] .fx-nl-rail-upgrade { color: var(--fx-primary-fill); }
+html[data-ui-theme="mica"] .fx-nl-rail-account { display: grid; padding: 2px; border: 0; border-radius: 999px; background: none; cursor: pointer; }
+html[data-ui-theme="mica"] .fx-nl-rail-account:hover { box-shadow: 0 0 0 2px var(--fx-stroke-base); }
+
+/* 顶栏：贴在页面底色上、不要毛玻璃和底线，左边让出导航栏，标题是这一页的名字 */
+@media (min-width: 768px) {
+  html[data-ui-theme="mica"] .workspace-appbar { --fx-header-height: 64px; padding-left: var(--fx-nl-rail); border-bottom: 0; background: var(--fx-l0-page); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html[data-ui-theme="mica"] .workspace-appbar-inner { padding-inline: 24px 18px; gap: 8px; }
+  html[data-ui-theme="mica"] .workspace-body { padding-left: var(--fx-nl-rail); }
+  html[data-ui-theme="mica"] .workspace-inset {
+    min-height: calc(100svh - 64px); background: var(--fx-nl-stage);
+    border-top-left-radius: var(--fx-nl-stage-radius, 0px);
+  }
+}
+html[data-ui-theme="mica"] .fx-nl-appbar-title {
+  margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--fx-text); font: 650 25px/1.2 var(--fx-font-display, var(--fx-font)); letter-spacing: -0.02em;
+}
+html[data-ui-theme="mica"] .workspace-appbar-actions { margin-left: auto; }
+/* 这一页自己有大标题时顶栏不再写一遍（不然「总览 / 总览」上下两行）；页面标题放大到 NectarLink 的 display 字号 */
+html[data-ui-theme="mica"] body:has(.workspace-main .workspace-header-title) .fx-nl-appbar-title { display: none; }
+@media (min-width: 768px) {
+  html[data-ui-theme="mica"] .workspace-main .workspace-header-title { font: 650 30px/1.15 var(--fx-font-display, var(--fx-font)); letter-spacing: -0.02em; }
+}
+html[data-ui-theme="mica"] :is(.fx-ov-pearl, .fx-ov-stats) .fx-summary-cell {  }
+
+/* ── 云母：Mica 底 + 一整层页面（8px 左上圆角 + 发丝描边）+ WinUI 控件 ───────────────────────────────── */
+html[data-ui-theme="mica"] { --fx-nl-stage-radius: 8px; --fx-nl-pill-radius: 4px; }
+/* Mica：桌面壁纸透过来的那层淡色，这里用强调色调一层很淡的渐变代替 */
+html[data-ui-theme="mica"] body {
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--fx-primary-fill) 9%, transparent) 0%, transparent 55%),
+    radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--fx-primary-fill) 6%, transparent) 0%, transparent 60%),
+    var(--fx-l0-page);
+  background-attachment: fixed;
+}
+html[data-ui-theme="mica"] .workspace-appbar { background: transparent !important; }
+@media (min-width: 768px) {
+  html[data-ui-theme="mica"] .workspace-inset { border-top: 1px solid var(--fx-stroke-base); border-left: 1px solid var(--fx-stroke-base); }
+}
+/* 导航栏选中项：淡淡一层底 + 左边一枚 3×16 的强调色胶囊 */
+html[data-ui-theme="mica"] .fx-nl-rail-item[data-active] { position: relative; }
+html[data-ui-theme="mica"] .fx-nl-rail-item[data-active]::before {
+  content: ""; position: absolute; left: 2px; top: 11px; width: 3px; height: 16px; border-radius: 2px; background: var(--fx-primary-fill);
+}
+html[data-ui-theme="mica"] .fx-nl-rail-item[data-active] .fx-nl-rail-icon { color: var(--fx-primary-fill); }
+/* 卡片 8px、1px 描边、不投影；控件 4px */
+html[data-ui-theme="mica"] .workspace-main [data-slot="card"], html[data-ui-theme="mica"] .fx-card-face { box-shadow: none; border: 1px solid var(--fx-stroke-base); }
+/* WinUI 开关：40×20，未开是一圈描边 + 12px 的点，鼠标移上去点变大 */
+html[data-ui-theme="mica"] [data-slot="switch"] { width: 40px; height: 20px; border: 1px solid var(--fx-stroke-strong); }
+html[data-ui-theme="mica"] [data-slot="switch"][data-state="checked"] { border-color: transparent; }
+html[data-ui-theme="mica"] [data-slot="switch"] [data-slot="switch-thumb"] { width: 12px; height: 12px; margin: 0 3px; transition: width 120ms, height 120ms, transform 120ms; }
+html[data-ui-theme="mica"] [data-slot="switch"][data-state="unchecked"] [data-slot="switch-thumb"] { background: var(--fx-text-secondary); }
+html[data-ui-theme="mica"] [data-slot="switch"]:hover [data-slot="switch-thumb"] { width: 14px; height: 14px; }
+html[data-ui-theme="mica"] [data-slot="switch"][data-state="checked"] [data-slot="switch-thumb"] { transform: translateX(19px); }

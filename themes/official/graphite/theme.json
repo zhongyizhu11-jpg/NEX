@@ -1,0 +1,22 @@
+{
+  "apiVersion": 1,
+  "id": "graphite",
+  "name": "石墨",
+  "version": "1.0.0",
+  "description": "照 NectarLink 的 Graphite：档案纸米白（浅色）/ 黑曜石板（深色）的单色主题。墨黑控件带平移投影、发丝细线、淡淡的制图网格和纸纹，按钮和小标签是等宽大写，页面大标题用衬线体。左边竖向导航栏、顶栏大标题。配色固定。",
+  "author": "NEX",
+  "homepage": "https://github.com/zhongyizhu11-jpg/NEX",
+  "stylesheet": "theme.css",
+  "preview": {
+    "light": {
+      "page": "#f5f2eb",
+      "card": "#efebe2",
+      "accent": "#1a1918"
+    },
+    "dark": {
+      "page": "#0d0d0e",
+      "card": "#141416",
+      "accent": "#e8eaed"
+    }
+  }
+}

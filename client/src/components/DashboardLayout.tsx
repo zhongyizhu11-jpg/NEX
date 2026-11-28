@@ -1,4 +1,5 @@
 import { resolveSiteTitle } from "@shared/brand";
+import { isRailLayoutUiTheme } from "@shared/uiThemePackage";
 import { avatarQuotaState } from "@/lib/avatarQuota";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Progress } from "@/components/ui/progress";
@@ -70,6 +71,7 @@ import {
   Gift,
   Check,
   Rows3,
+  LayoutGrid,
   type LucideIcon,
 } from "lucide-react";
 import { useOpsFeatures } from "@/features/ops/useOpsFeatures";
@@ -1506,6 +1508,87 @@ function DashboardLayoutContent({
     手机照旧是底部标签栏 + 侧栏抽屉，这里不管。
   */
   const deepspaceTopNav = uiTheme === "deepspace" && !isMobile;
+  /*
+    NectarLink 那四套主题（蜂巢 / 石墨 / 绽放 / 云母，主题包，见 themes/official/）在桌面上换外壳：
+    左边一条 80px 的竖向导航栏（logo 在顶，图标上字下，选中的图标套一枚胶囊），顶栏上是这一页的大标题；
+    主导航一项一格，管理、账户、扩展收进「管理」那一格的弹出菜单，账户头像挪到导航栏底下。
+    画法在各主题包的 theme.css 里（scripts/build-nectar-themes.mjs 生成）；手机照旧是底部标签栏。
+  */
+  const nectarRail = isRailLayoutUiTheme(uiTheme) && !isMobile;
+  const renderRailItem = (item: SidebarNavItem) => (
+    <button
+      key={item.path}
+      type="button"
+      className="fx-nl-rail-item"
+      data-active={currentPath === item.path ? "true" : undefined}
+      aria-current={currentPath === item.path ? "page" : undefined}
+      onClick={() => openNavItem(item)}
+      onPointerEnter={() => { if (!item.externalUrl) void prefetchRoute(item.path); }}
+      title={item.label}
+    >
+      <span className="fx-nl-rail-icon">
+        <item.icon className="h-5 w-5" aria-hidden="true" />
+        {item.badge ? <span className="fx-nl-rail-badge">{item.badge > 99 ? "99+" : item.badge}</span> : null}
+      </span>
+      <span className="fx-nl-rail-label">{item.label}</span>
+    </button>
+  );
+  const renderRail = () => {
+    const more = [...sidebarManagementItems, ...otherMenuItems];
+    const moreActive = more.some((item) => item.path === currentPath);
+    return (
+      <nav className="fx-nl-rail" aria-label="主导航">
+        <button type="button" className="fx-nl-rail-brand" onClick={() => navigateFromSidebar("/")} title={siteTitle} aria-label={siteTitle}>
+          {logoMark}
+        </button>
+        <div className="fx-nl-rail-items">
+          {primaryMenuItems.map(renderRailItem)}
+          {more.length > 0 ? (
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className="fx-nl-rail-item" data-active={moreActive ? "true" : undefined} title={isAdmin ? "管理" : "更多"}>
+                  <span className="fx-nl-rail-icon"><LayoutGrid className="h-5 w-5" aria-hidden="true" /></span>
+                  <span className="fx-nl-rail-label">{isAdmin ? "管理" : "更多"}</span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="right" align="start" className="min-w-[220px]">
+                {more.map((item) => (
+                  <DropdownMenuItem key={item.path} onSelect={() => openNavItem(item)} className={cn(currentPath === item.path && "font-semibold")}>
+                    <item.icon className="h-4 w-4" aria-hidden="true" />
+                    {item.label}
+                    {item.badge ? <span className="ml-auto text-[11px] text-[var(--fx-down-text)]">{item.badge > 99 ? "99+" : item.badge}</span> : null}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+        </div>
+        <div className="fx-nl-rail-foot">
+          {showUpgradeNotice ? (
+            <button
+              type="button"
+              className="fx-nl-rail-item fx-nl-rail-upgrade"
+              onClick={() => { setShowUpgradeDialog(true); void refetchUpgradeStatus(); }}
+              title={displayUpgradeJob?.status === "running" ? `正在${panelVersionActionLabel}` : `新版本 ${upgradeTargetVersion}`}
+            >
+              <span className="fx-nl-rail-icon">
+                {displayUpgradeJob?.status === "running" ? <Loader2 className="forwardx-icon-spin h-5 w-5" aria-hidden="true" /> : <Rocket className="h-5 w-5" aria-hidden="true" />}
+              </span>
+              <span className="fx-nl-rail-label">{displayUpgradeJob?.status === "running" ? "升级中" : "新版本"}</span>
+            </button>
+          ) : null}
+          <DropdownMenu open={accountMenuOpen} onOpenChange={setAccountMenuOpen} modal={false}>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className="fx-nl-rail-account" title={accountDisplayName} aria-label={`账户：${accountDisplayName}`}>
+                <UserAvatar user={user as Parameters<typeof UserAvatar>[0]["user"]} className="h-9 w-9 shrink-0" />
+              </button>
+            </DropdownMenuTrigger>
+            {accountMenuContent}
+          </DropdownMenu>
+        </div>
+      </nav>
+    );
+  };
   const openNavItem = (item: SidebarNavItem) => {
     if (!item.externalUrl) {
       navigateFromSidebar(item.path);
@@ -1795,7 +1878,7 @@ function DashboardLayoutContent({
       {pearl ? null : (
       <header className="workspace-appbar" data-scrolled={appbarScrolled ? "" : undefined}>
         <div className="workspace-appbar-inner">
-          {!isMobile && !deepspaceTopNav ? (
+          {!isMobile && !deepspaceTopNav && !nectarRail ? (
             <button
               type="button"
               onClick={toggleSidebar}
@@ -1805,16 +1888,21 @@ function DashboardLayoutContent({
               <PanelLeft className="h-4 w-4" aria-hidden="true" />
             </button>
           ) : null}
+          {nectarRail ? (
+            <h1 className="fx-nl-appbar-title">{activeMenuItem?.label ?? siteTitle}</h1>
+          ) : (
           <button type="button" className="workspace-appbar-brand" onClick={() => navigateFromSidebar("/")} title={siteTitle}>
             {logoMark}
             <span className="workspace-appbar-title">{siteTitle}</span>
             {publicInfo?.version ? <span className="workspace-appbar-version">v{String(publicInfo.version).replace(/^v/i, "")}</span> : null}
           </button>
+          )}
           {deepspaceTopNav ? renderTopNav() : null}
           <div className="workspace-appbar-actions">
             {appbarSearchButton}
             {appbarThemeButton}
             <UiThemeQuickSwitch />
+          {nectarRail ? null : (
           <DropdownMenu open={accountMenuOpen} onOpenChange={setAccountMenuOpen} modal={false}>
             <DropdownMenuTrigger asChild>
               <button
@@ -1828,6 +1916,7 @@ function DashboardLayoutContent({
             </DropdownMenuTrigger>
             {accountMenuContent}
           </DropdownMenu>
+          )}
           </div>
         </div>
       </header>
@@ -1845,7 +1934,8 @@ function DashboardLayoutContent({
         侧栏是一列白纸，靠右侧一条细线和页面分开（参考站同款）。它从顶栏下面开始，
         只放导航：品牌、搜索、主题、账户都在顶栏上。
       */}
-      {deepspaceTopNav ? null : (
+      {nectarRail ? renderRail() : null}
+      {deepspaceTopNav || nectarRail ? null : (
       <Sidebar collapsible="icon" className="workspace-sidebar">
         {pearl ? (
           <SidebarHeader className="fx-pearl-sidebar-header">

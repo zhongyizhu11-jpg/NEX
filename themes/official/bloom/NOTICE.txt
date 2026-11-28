@@ -1,0 +1,7 @@
+本主题照 NectarLink（https://github.com/thtbee/nectarlink），设计令牌 docs/design/tokens.json 以 CC-BY-4.0 授权，上游提交 e9b5b9ff 制作。
+
+  · 颜色、圆角、字体、阴影等设计令牌：NectarLink, by Bee (https://github.com/thtbee/nectarlink),
+    licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). 已改编：映射到 NEX 的界面变量，
+    并按 NEX 的页面结构重新画了外壳。
+  · 字体：见同目录 OFL-*.txt（SIL Open Font License 1.1）。
+  · 「NectarLink」名字和 logo 不在上面的许可里，本主题没有使用。

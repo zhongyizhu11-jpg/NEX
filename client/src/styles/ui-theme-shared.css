@@ -256,3 +256,60 @@ html.dark .fx-save-dock { border-color: rgb(255 180 200 / 12%); box-shadow: inse
 .fx-uitheme-swatch[data-theme="deepspace"] > b { border-radius: 0; border-color: #e3e6ea; background: #fff; }
 .dark .fx-uitheme-swatch[data-theme="deepspace"] > b { border-color: #1e232b; background: #0f1216; }
 
+
+/* ═══ 官方主题库：照 NectarLink 的四套（themes/official/{hive,graphite,bloom,mica}，2.3.562）═══ */
+/* 预览小屏：左边一条竖向导航栏（::before），卡片按各自的圆角和底色画 */
+.fx-uitheme-swatch:is([data-theme="hive"], [data-theme="graphite"], [data-theme="bloom"], [data-theme="mica"])::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 9px;
+}
+.fx-uitheme-swatch:is([data-theme="hive"], [data-theme="graphite"], [data-theme="bloom"], [data-theme="mica"]) > i:first-child { margin-left: 6px; }
+
+.fx-uitheme-swatch[data-theme="hive"] {
+  background:
+    radial-gradient(circle at 0 0, rgb(138 81 0 / 18%) 0, transparent 70%),
+    #fff8f3;
+}
+.dark .fx-uitheme-swatch[data-theme="hive"] { background: radial-gradient(circle at 0 0, rgb(255 185 95 / 22%) 0, transparent 70%), #121214; }
+.fx-uitheme-swatch[data-theme="hive"]::before { background: linear-gradient(#8a5100 0 10px, transparent 10px); }
+.dark .fx-uitheme-swatch[data-theme="hive"]::before { background: linear-gradient(#ffb95f 0 10px, transparent 10px); }
+.fx-uitheme-swatch[data-theme="hive"] > i { border-radius: 7px; border-color: #ddcbba; background: #f8ece1; box-shadow: none; }
+.dark .fx-uitheme-swatch[data-theme="hive"] > i { border-color: #34312d; background: #1a1a1d; box-shadow: none; }
+.fx-uitheme-swatch[data-theme="hive"] > b { border-color: #ddcbba; background: #ffddb3; }
+.dark .fx-uitheme-swatch[data-theme="hive"] > b { border-color: #5a3a0e; background: #5a3a0e; }
+
+.fx-uitheme-swatch[data-theme="graphite"] {
+  background:
+    linear-gradient(rgb(74 71 67 / 8%) 1px, transparent 1px) 0 0 / 6px 6px,
+    linear-gradient(90deg, rgb(74 71 67 / 8%) 1px, transparent 1px) 0 0 / 6px 6px,
+    #f5f2eb;
+}
+.dark .fx-uitheme-swatch[data-theme="graphite"] {
+  background:
+    linear-gradient(rgb(200 208 216 / 6%) 1px, transparent 1px) 0 0 / 6px 6px,
+    linear-gradient(90deg, rgb(200 208 216 / 6%) 1px, transparent 1px) 0 0 / 6px 6px,
+    #0d0d0e;
+}
+.fx-uitheme-swatch[data-theme="graphite"]::before { background: linear-gradient(#1a1918 0 9px, transparent 9px); border-right: 1px solid #d5cfc2; }
+.dark .fx-uitheme-swatch[data-theme="graphite"]::before { background: linear-gradient(#e8eaed 0 9px, transparent 9px); border-right-color: #26272a; }
+.fx-uitheme-swatch[data-theme="graphite"] > i { border-radius: 1px; border-color: #d5cfc2; background: transparent; box-shadow: none; }
+.dark .fx-uitheme-swatch[data-theme="graphite"] > i { border-color: #26272a; background: transparent; box-shadow: none; }
+.fx-uitheme-swatch[data-theme="graphite"] > b { border-radius: 1px; border-color: #1a1918; background: #1a1918; box-shadow: 2px 2px 0 #d5cfc2; }
+.dark .fx-uitheme-swatch[data-theme="graphite"] > b { border-color: #e8eaed; background: #e8eaed; box-shadow: 2px 2px 0 #26272a; }
+
+.fx-uitheme-swatch[data-theme="bloom"] { background: #fff8f3; }
+.dark .fx-uitheme-swatch[data-theme="bloom"] { background: #17130e; }
+.fx-uitheme-swatch[data-theme="bloom"]::before { background: linear-gradient(transparent 12px, #ffddb8 12px 20px, transparent 20px); }
+.dark .fx-uitheme-swatch[data-theme="bloom"]::before { background: linear-gradient(transparent 12px, #693c00 12px 20px, transparent 20px); }
+.fx-uitheme-swatch[data-theme="bloom"] > i { border-radius: 9px; border-color: transparent; background: #f5ece4; box-shadow: 0 1px 2px rgb(0 0 0 / 6%); }
+.dark .fx-uitheme-swatch[data-theme="bloom"] > i { border-color: transparent; background: #241f1a; box-shadow: none; }
+.fx-uitheme-swatch[data-theme="bloom"] > b { border-radius: 999px; border-color: transparent; background: #8a5100; }
+.dark .fx-uitheme-swatch[data-theme="bloom"] > b { border-color: transparent; background: #ffb95f; }
+
+.fx-uitheme-swatch[data-theme="mica"] { background: radial-gradient(circle at 0 0, rgb(0 95 184 / 10%) 0, transparent 65%), #f3f3f3; }
+.dark .fx-uitheme-swatch[data-theme="mica"] { background: radial-gradient(circle at 0 0, rgb(96 205 255 / 10%) 0, transparent 65%), #202020; }
+.fx-uitheme-swatch[data-theme="mica"]::before { background: linear-gradient(transparent 11px, #005fb8 11px 17px, transparent 17px) 1px 0 / 2px 100% no-repeat; }
+.dark .fx-uitheme-swatch[data-theme="mica"]::before { background: linear-gradient(transparent 11px, #60cdff 11px 17px, transparent 17px) 1px 0 / 2px 100% no-repeat; }
+.fx-uitheme-swatch[data-theme="mica"] > i { border-radius: 4px; border-color: #e5e5e5; background: #fbfbfb; box-shadow: none; }
+.dark .fx-uitheme-swatch[data-theme="mica"] > i { border-color: #333; background: #2b2b2b; box-shadow: none; }
+.fx-uitheme-swatch[data-theme="mica"] > b { border-radius: 2px; border-color: #005fb8; background: #005fb8; }
+.dark .fx-uitheme-swatch[data-theme="mica"] > b { border-color: #60cdff; background: #60cdff; }

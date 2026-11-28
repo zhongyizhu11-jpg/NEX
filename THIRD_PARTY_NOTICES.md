@@ -152,6 +152,17 @@ map warps it to Web Mercator in the browser, tile by tile.
 - 来源：<https://github.com/rsms/inter>，经 freetodo/monitor-theme-liquid-glass 转发
 - 许可：SIL Open Font License 1.1，全文见 `client/public/fonts/inter-LICENSE.txt`
 
+## NectarLink（官方主题库「蜂巢 / 石墨 / 绽放 / 云母」）
+
+- Upstream: <https://github.com/thtbee/nectarlink> (by Bee), commit `e9b5b9ff`
+- Design tokens (`docs/design/tokens.json`): licensed under CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>).
+  Adapted: colors, shapes, fonts and elevation are mapped onto NEX design tokens by
+  `scripts/build-nectar-themes.mjs`, and the shell (navigation rail, title bar) was redrawn for NEX pages.
+  No NectarLink code, name or logo is used.
+- Fonts (`themes/nectar-src/fonts/`, packaged into `themes/official/{hive,graphite,bloom}/`): Figtree,
+  Instrument Serif, Space Mono — SIL Open Font License 1.1, from google/fonts via NectarLink; the license
+  texts (`OFL-*.txt`) ship next to each font.
+
 ## scaffold-master / Pearl Glass UI（界面主题「珍珠」）
 
 - Upstream: <https://github.com/wbr664393425-lgtm/scaffold-master>

@@ -1,0 +1,22 @@
+{
+  "apiVersion": 1,
+  "id": "hive",
+  "name": "蜂巢",
+  "version": "1.0.0",
+  "description": "照 NectarLink 的 Hive：炭黑底上的蜜色琥珀（深色），暖蜡色底（浅色）；页面后面一层会呼吸的六边形蜂巢网格，从左上角的 logo 那里亮起来。左边竖向导航栏、顶栏大标题。配色固定，不跟「默认配色」走。",
+  "author": "NEX",
+  "homepage": "https://github.com/zhongyizhu11-jpg/NEX",
+  "stylesheet": "theme.css",
+  "preview": {
+    "light": {
+      "page": "#fff8f3",
+      "card": "#f8ece1",
+      "accent": "#8a5100"
+    },
+    "dark": {
+      "page": "#121214",
+      "card": "#1a1a1d",
+      "accent": "#ffb95f"
+    }
+  }
+}
