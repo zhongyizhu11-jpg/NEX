@@ -28,6 +28,7 @@ import {
   createEmptyProxyNode,
   proxyNodeAlwaysTls,
   proxyNodeOnlyUdp,
+  proxyNodeRequiresTcpTransport,
   PROXY_NODE_PROTOCOLS,
   PROXY_NODE_TRANSPORTS,
   relayProxyNode,
@@ -156,6 +157,7 @@ export type ProxySubscriptionSkipReason =
   | "rule-disabled"
   | "no-entry-address"
   | "udp-not-forwarded"
+  | "tcp-not-forwarded"
   | "unreachable"
   // 地址上要了 ipVersion=4 / 6、这条没有那种地址（见 shared/proxySubIpVersion.ts）。
   | "no-ipv4-address"
@@ -167,7 +169,8 @@ export const PROXY_SUBSCRIPTION_SKIP_LABELS: Record<ProxySubscriptionSkipReason,
   "template-disabled": "所属节点模板已停用",
   "rule-disabled": "转发已停用",
   "no-entry-address": "入口主机没有可用地址",
-  "udp-not-forwarded": "节点走 QUIC（只用 UDP），但这条转发没放行 UDP",
+  "udp-not-forwarded": "节点使用 UDP 承载，但这条转发没放行 UDP",
+  "tcp-not-forwarded": "节点需要 TCP 承载，但这条转发只放行 UDP；Shadowsocks 的 UDP Relay 不能替代 TCP 连接",
   unreachable: "最近几次端到端探测都不通，暂时移出订阅（通了自动回来）",
   "no-ipv4-address": "这条地址要求 IPv4，入口（或它的前置节点）没有 IPv4 地址",
   "no-ipv6-address": "这条地址要求 IPv6，入口（或它的前置节点）没有 IPv6 地址",
@@ -677,8 +680,18 @@ export function buildProxySubscriptionPlan(input: BuildProxySubscriptionPlanInpu
      * 只在明确是 tcp 时排除：protocol 缺省（调用方没查这一列）时不做判断，
      * 宁可放行也不要凭猜测吞掉节点。
      */
-    if (proxyNodeOnlyUdp({ protocol: text(template.protocol).toLowerCase(), mieruTransport: text(template.mieruTransport) }) && text(rule.protocol).toLowerCase() === "tcp") {
+    const nodeTransport = { protocol: text(template.protocol).toLowerCase(), mieruTransport: text(template.mieruTransport) };
+    const forwardedProtocol = text(rule.protocol).toLowerCase();
+    if (proxyNodeOnlyUdp(nodeTransport) && forwardedProtocol === "tcp") {
       skip("udp-not-forwarded");
+      continue;
+    }
+    // An SS subscription can advertise udp-relay=true while ordinary TCP
+    // proxy traffic still requires a TCP entry listener. Do not publish a
+    // guaranteed-to-time-out TCP-carried node through a UDP-only rule.
+    // Keep unspecified rule protocols permissive for older callers.
+    if (proxyNodeRequiresTcpTransport(nodeTransport) && forwardedProtocol === "udp") {
+      skip("tcp-not-forwarded");
       continue;
     }
 
