@@ -56,6 +56,26 @@ test("GOST API sync is enabled only for capable Agents", () => {
   assert.equal(hostSupportsGostApiSync(null), false);
 });
 
+test("ordinary TCP+UDP port forwarding installs both DNAT lanes and both return paths", () => {
+  const rule = {
+    id: 3109,
+    sourcePort: 2222,
+    targetIp: "203.0.113.55",
+    targetPort: 22222,
+    protocol: "both",
+  };
+  const ipt = buildIptablesForwardCmds(rule).join("\n");
+  const nft = buildNftForwardCmds(rule).join("\n");
+  for (const proto of ["tcp", "udp"]) {
+    assert.ok(ipt.includes(`PREROUTING -p ${proto} --dport 2222 -j DNAT --to-destination 203.0.113.55:22222`), `iptables ${proto} DNAT`);
+    assert.ok(ipt.includes(`FORWARD -p ${proto} -d 203.0.113.55 --dport 22222`), `iptables ${proto} forward`);
+    assert.ok(ipt.includes(`FORWARD -p ${proto} -s 203.0.113.55 --sport 22222`), `iptables ${proto} return`);
+    assert.ok(nft.includes(`prerouting meta l4proto ${proto} ${proto} dport 2222`), `nft ${proto} DNAT`);
+    assert.ok(nft.includes(`forward meta l4proto ${proto} ip daddr 203.0.113.55 ${proto} dport 22222`), `nft ${proto} forward`);
+    assert.ok(nft.includes(`forward meta l4proto ${proto} ip saddr 203.0.113.55 ${proto} sport 22222`), `nft ${proto} return`);
+  }
+});
+
 test("nft rule comments keep nft string quotes after shell parsing", () => {
   const commands = buildNftForwardCmds({
     id: 42,
