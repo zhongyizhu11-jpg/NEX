@@ -465,32 +465,84 @@ func matchingLines(text string, pattern *regexp.Regexp, limit int) []string {
 	return out
 }
 
+// diagnosticsNATRulesForPort 只把真正的 DNAT 当成转发规则，不能把
+// 同端口的计数、filter 或防火墙放行误判成可用 NAT。
+// 普通 TCP+UDP 转发必须在两条协议链上都有 DNAT。
+func diagnosticsNATRulesForPort(text string, port int, nft bool) map[string][]string {
+	found := map[string][]string{"tcp": {}, "udp": {}}
+	pattern := diagnosticsDportPattern(port)
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if !pattern.MatchString(line) {
+			continue
+		}
+		if nft {
+			if !strings.Contains(line, " dnat ") {
+				continue
+			}
+		} else if !strings.HasPrefix(line, "-A PREROUTING ") || !strings.Contains(line, " -j DNAT ") {
+			continue
+		}
+		for _, proto := range []string{"tcp", "udp"} {
+			if (nft && strings.Contains(line, proto+" dport ")) ||
+				(!nft && strings.Contains(line, "-p "+proto+" ")) {
+				found[proto] = append(found[proto], line)
+			}
+		}
+	}
+	return found
+}
+
 func diagnosticsCheckNAT(ctx context.Context, env diagnosticsEnv, check diagnosticsCheck) diagnosticsCheckResult {
 	if check.Port <= 0 {
 		return diagnosticsCheckResult{Status: "skip", Summary: "没有端口"}
 	}
-	pattern := diagnosticsDportPattern(check.Port)
 	ran := false
-	var lines []string
+	found := map[string][]string{"tcp": {}, "udp": {}}
+	appendRules := func(rules map[string][]string) {
+		for _, proto := range []string{"tcp", "udp"} {
+			found[proto] = append(found[proto], rules[proto]...)
+		}
+	}
 	if env.hasCommand("nft") {
 		if out, err := env.run(ctx, "nft", "list", "ruleset"); err == nil {
 			ran = true
-			lines = append(lines, matchingLines(out, pattern, 10)...)
+			appendRules(diagnosticsNATRulesForPort(out, check.Port, true))
 		}
 	}
 	if env.hasCommand("iptables-save") {
 		if out, err := env.run(ctx, "iptables-save", "-t", "nat"); err == nil {
 			ran = true
-			lines = append(lines, matchingLines(out, pattern, 10)...)
+			appendRules(diagnosticsNATRulesForPort(out, check.Port, false))
 		}
 	}
 	if !ran {
 		return diagnosticsCheckResult{Status: "skip", Summary: "主机上没有 nft / iptables-save，没法检查内核转发规则"}
 	}
-	if len(lines) == 0 {
-		return diagnosticsCheckResult{Status: "fail", Summary: fmt.Sprintf("nftables / iptables 里没找到端口 %d 的转发规则", check.Port)}
+	required := []string{"tcp", "udp"}
+	switch strings.ToLower(strings.TrimSpace(check.Protocol)) {
+	case "tcp":
+		required = []string{"tcp"}
+	case "udp":
+		required = []string{"udp"}
 	}
-	return diagnosticsCheckResult{Status: "pass", Summary: fmt.Sprintf("找到 %d 条端口 %d 的规则", len(lines), check.Port), Detail: strings.Join(lines, "\n")}
+	missing := []string{}
+	lines := []string{}
+	for _, proto := range required {
+		if len(found[proto]) == 0 {
+			missing = append(missing, proto)
+		} else {
+			lines = append(lines, found[proto]...)
+		}
+	}
+	if len(missing) > 0 {
+		return diagnosticsCheckResult{
+			Status: "fail",
+			Summary: fmt.Sprintf("端口 %d 缺少 %s 的 DNAT 转发规则", check.Port, strings.Join(missing, "+")),
+			Detail: strings.Join(lines, "\n"),
+		}
+	}
+	return diagnosticsCheckResult{Status: "pass", Summary: fmt.Sprintf("找到 %d 条端口 %d 的 DNAT 规则（%s）", len(lines), check.Port, strings.Join(required, "+")), Detail: strings.Join(lines, "\n")}
 }
 
 // portInSpec 判断「443」「8000:9000」「8000-9000」「80,443」这类写法是否包含 port。
