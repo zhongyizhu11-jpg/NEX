@@ -537,9 +537,9 @@ func diagnosticsCheckNAT(ctx context.Context, env diagnosticsEnv, check diagnost
 	}
 	if len(missing) > 0 {
 		return diagnosticsCheckResult{
-			Status: "fail",
+			Status:  "fail",
 			Summary: fmt.Sprintf("端口 %d 缺少 %s 的 DNAT 转发规则", check.Port, strings.Join(missing, "+")),
-			Detail: strings.Join(lines, "\n"),
+			Detail:  strings.Join(lines, "\n"),
 		}
 	}
 	return diagnosticsCheckResult{Status: "pass", Summary: fmt.Sprintf("找到 %d 条端口 %d 的 DNAT 规则（%s）", len(lines), check.Port, strings.Join(required, "+")), Detail: strings.Join(lines, "\n")}
