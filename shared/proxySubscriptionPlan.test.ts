@@ -880,6 +880,29 @@ test("Shadowsocks UDP Relay 不代表可用 UDP-only 转发承载 TCP", () => {
   }
 });
 
+test("普通端口转发与线路组内部规则共享 UDP-only 订阅兼容校验", () => {
+  const ss: ProxyNodeTemplateRow = {
+    id: 20, name: "SS", protocol: "shadowsocks",
+    address: "hk.example.com", port: 8388,
+    method: "aes-128-gcm", password: "secret", udp: true, isEnabled: true,
+  };
+  // A plain forwarding rule has no tunnel/group metadata in the subscription
+  // row. An internal group member is tracked by its parent id.
+  const plan = buildProxySubscriptionPlan({
+    rules: [
+      rule({ id: 20, proxyNodeId: 20, sourcePort: 2222, protocol: "udp" }),
+      rule({ id: 21, proxyNodeId: 20, sourcePort: 3333, protocol: "udp", routeParentRuleId: 99 }),
+    ],
+    templates: [ss],
+    hosts: HOSTS,
+  });
+  assert.equal(plan.entries.length, 0);
+  assert.deepEqual(plan.skipped.map(({ ruleId, reason }) => ({ ruleId, reason })), [
+    { ruleId: 20, reason: "tcp-not-forwarded" },
+    { ruleId: 21, reason: "tcp-not-forwarded" },
+  ]);
+});
+
 test("TCP 承载协议不通过 UDP-only 入口发布，UDP-only QUIC 保留", () => {
   for (const protocol of ["vless", "vmess", "trojan", "anytls", "snell", "socks5"]) {
     const template: ProxyNodeTemplateRow = { ...HKT_TEMPLATE, id: 10, protocol };
