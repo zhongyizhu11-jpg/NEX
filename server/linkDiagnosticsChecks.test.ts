@@ -4,6 +4,7 @@ import {
   agentCheckHints,
   agentCheckItems,
   evaluateConfigItems,
+  evaluatePortGroupRuntimeItem,
   evaluateDomainItem,
   evaluateHostItem,
   evaluatePortConflictItem,
@@ -41,6 +42,17 @@ function facts(overrides: Partial<DiagnosticConfigFacts> = {}): DiagnosticConfig
 function byKey(items: ReturnType<typeof evaluateConfigItems>) {
   return Object.fromEntries(items.map((entry) => [entry.key, entry]));
 }
+
+test("端口转发模板和转发组的实际工具不同，诊断明确提示子规则继承关系", () => {
+  const mismatch = evaluatePortGroupRuntimeItem({
+    groupMode: "port", groupForwardType: "nftables", templateForwardType: "gost",
+  });
+  assert.equal(mismatch?.status, "warn");
+  assert.match(mismatch?.summary || "", /nftables/);
+  assert.match(mismatch?.summary || "", /gost/);
+  assert.equal(evaluatePortGroupRuntimeItem({ groupMode: "port", groupForwardType: "gost", templateForwardType: "gost" }), null);
+  assert.equal(evaluatePortGroupRuntimeItem({ groupMode: "failover", groupForwardType: "nftables", templateForwardType: "gost" }), null);
+});
 
 test("配置：全部正常时每项都通过", () => {
   const items = byKey(evaluateConfigItems(facts()));

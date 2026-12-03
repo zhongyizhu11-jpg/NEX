@@ -79,3 +79,48 @@ test("隧道换入口机器后订阅节点跟着换，转发组按第一个成�
   `, { name: "proxy-sub-entry", timeoutMs: 180_000 });
   assert.ok(result.stdout.includes("OK"), result.stdout);
 });
+
+
+test("端口转发挂独立入口组时订阅采用真实入口成员，不发旧模板地址", () => {
+  const result = runInDatabase(String.raw`
+    const subs = await import(url("server/repositories/proxySubscriptionRepository.ts"));
+    const groupRepo = await import(url("server/repositories/forwardGroupRepository.ts"));
+    const cache = await import(url("server/proxySubCache.ts"));
+
+    await exec("INSERT INTO users (id, username, password, role, allowProxySubscription) VALUES (1, 'owner', 'hash', 'user', 1)");
+    for (const [id, ip] of [[1,'1.1.1.1'], [2,'2.2.2.2'], [3,'3.3.3.3']]) {
+      await exec("INSERT INTO hosts (id, name, ip, ipv4, userId) VALUES (?,?,?,?,1)", [id, 'entry-' + id, ip, ip]);
+    }
+    await exec("INSERT INTO proxy_nodes (id, userId, name, protocol, address, port, uuid, transport, tls, isEnabled) VALUES (1,1,'HKT','vless','3.3.3.3',443,'uuid','tcp',1,1)");
+    await exec("INSERT INTO forward_groups (id,name,groupType,groupMode,targetIp,targetPort,userId,isEnabled) VALUES (21,'entry-group','host','entry','3.3.3.3',443,1,1)");
+    await exec("INSERT INTO forward_groups (id,name,groupType,groupMode,targetIp,targetPort,userId,isEnabled,entryGroupId) VALUES (20,'port-forward','host','port','3.3.3.3',443,1,1,21)");
+    await exec("INSERT INTO forward_group_members (id,groupId,memberType,hostId,priority,isEnabled) VALUES (201,21,'host',2,0,1)");
+    await exec("INSERT INTO forward_group_members (id,groupId,memberType,hostId,priority,isEnabled) VALUES (202,21,'host',1,10,1)");
+    await exec("INSERT INTO forward_rules (id,hostId,forwardGroupId,isForwardGroupTemplate,name,forwardType,protocol,sourcePort,targetIp,targetPort,userId,isEnabled,pendingDelete,proxyNodeId,proxyNodeVisible) VALUES (62,1,20,1,'rule','nftables','both',13678,'3.3.3.3',443,1,1,0,1,1)");
+
+    const before = await subs.buildProxySubscriptionContextForUser(1);
+    const node = before.plan.entries.find((entry) => entry.ruleId === 62);
+    assert.ok(node, "group template must appear in subscription");
+    assert.equal(node.node.address, "2.2.2.2", "subscription must follow separate entry group");
+
+    await exec("UPDATE forward_group_members SET priority = 20 WHERE id = 201");
+    await exec("UPDATE forward_group_members SET priority = 0 WHERE id = 202");
+    const after = await subs.buildProxySubscriptionContextForUser(1);
+    const switched = after.plan.entries.find((entry) => entry.ruleId === 62);
+    assert.equal(switched.node.address, "1.1.1.1", "entry group priority changes must change subscription source");
+
+    // Rebinding a port-forward group to a different entry group must invalidate
+    // the cached per-user subscription context, even with skipSync.
+    await exec("INSERT INTO forward_groups (id,name,groupType,groupMode,targetIp,targetPort,userId,isEnabled) VALUES (22,'another-entry','host','entry','3.3.3.3',443,1,1)");
+    await exec("INSERT INTO forward_group_members (id,groupId,memberType,hostId,priority,isEnabled) VALUES (221,22,'host',3,0,1)");
+    cache.setProxySubContextCached("1:port-entry-group-test", { stale: true }, 3600);
+    assert.ok(cache.getProxySubContextCached("1:port-entry-group-test"));
+    await groupRepo.updateForwardGroup(20, { entryGroupId: 22 }, { skipSync: true });
+    assert.equal(cache.getProxySubContextCached("1:port-entry-group-test"), null, "group config update must clear subscription context");
+    const changed = await subs.buildProxySubscriptionContextForUser(1);
+    assert.equal(changed.plan.entries.find((entry) => entry.ruleId === 62).node.address, "3.3.3.3", "subscribed host must change after group rebind");
+
+    console.log("OK");
+  `, { name: "proxy-sub-port-entry-group", timeoutMs: 180_000 });
+  assert.ok(result.stdout.includes("OK"), result.stdout);
+});

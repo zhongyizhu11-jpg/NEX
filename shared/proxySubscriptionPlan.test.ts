@@ -855,6 +855,92 @@ test("TCP 系协议不受转发协议限制", () => {
   assert.equal(plan.entries.length, 1);
 });
 
+
+// ==================== UDP-only 转发与 TCP 承载节点兼容性 ====================
+
+test("Shadowsocks UDP Relay 不代表可用 UDP-only 转发承载 TCP", () => {
+  const ss: ProxyNodeTemplateRow = {
+    id: 4, name: "SS", protocol: "shadowsocks",
+    address: "hk.example.com", port: 8388,
+    method: "aes-128-gcm", password: "secret", udp: true, isEnabled: true,
+  };
+  for (const protocol of ["udp", "tcp", "both", undefined]) {
+    const plan = buildProxySubscriptionPlan({
+      rules: [rule({ id: 44, proxyNodeId: 4, ...(protocol ? { protocol } : {}) })],
+      templates: [ss],
+      hosts: HOSTS,
+    });
+    if (protocol === "udp") {
+      assert.equal(plan.entries.length, 0);
+      assert.equal(plan.skipped[0]?.reason, "tcp-not-forwarded");
+    } else {
+      assert.equal(plan.entries.length, 1, `protocol=${protocol}`);
+      assert.equal(plan.entries[0].node.protocol, "shadowsocks");
+    }
+  }
+});
+
+test("普通端口转发与线路组内部规则共享 UDP-only 订阅兼容校验", () => {
+  const ss: ProxyNodeTemplateRow = {
+    id: 20, name: "SS", protocol: "shadowsocks",
+    address: "hk.example.com", port: 8388,
+    method: "aes-128-gcm", password: "secret", udp: true, isEnabled: true,
+  };
+  // A plain forwarding rule has no tunnel/group metadata in the subscription
+  // row. An internal group member is tracked by its parent id.
+  const plan = buildProxySubscriptionPlan({
+    rules: [
+      rule({ id: 20, proxyNodeId: 20, sourcePort: 2222, protocol: "udp" }),
+      rule({ id: 21, proxyNodeId: 20, sourcePort: 3333, protocol: "udp", routeParentRuleId: 99 }),
+    ],
+    templates: [ss],
+    hosts: HOSTS,
+  });
+  assert.equal(plan.entries.length, 0);
+  assert.deepEqual(plan.skipped.map(({ ruleId, reason }) => ({ ruleId, reason })), [
+    { ruleId: 20, reason: "tcp-not-forwarded" },
+    { ruleId: 21, reason: "tcp-not-forwarded" },
+  ]);
+});
+
+test("TCP 承载协议不通过 UDP-only 入口发布，UDP-only QUIC 保留", () => {
+  for (const protocol of ["vless", "vmess", "trojan", "anytls", "snell", "socks5"]) {
+    const template: ProxyNodeTemplateRow = { ...HKT_TEMPLATE, id: 10, protocol };
+    const plan = buildProxySubscriptionPlan({
+      rules: [rule({ id: 10, proxyNodeId: 10, protocol: "udp" })],
+      templates: [template], hosts: HOSTS,
+    });
+    assert.equal(plan.entries.length, 0, protocol);
+    assert.equal(plan.skipped[0]?.reason, "tcp-not-forwarded", protocol);
+  }
+  const quic = buildProxySubscriptionPlan({
+    rules: [rule({ id: 11, proxyNodeId: 2, protocol: "udp" })],
+    templates: [HY2_TEMPLATE], hosts: HOSTS,
+  });
+  assert.equal(quic.entries.length, 1);
+});
+
+test("Mieru TCP-only 排除，BOTH 按 UDP-only 转发缩成 UDP", () => {
+  for (const transport of ["TCP", "UDP", "BOTH"]) {
+    const template: ProxyNodeTemplateRow = {
+      id: 12, name: "Mieru", protocol: "mieru",
+      address: "hk.example.com", port: 9999,
+      username: "u", password: "pw", mieruTransport: transport, isEnabled: true,
+    };
+    const plan = buildProxySubscriptionPlan({
+      rules: [rule({ id: 12, proxyNodeId: 12, protocol: "udp" })],
+      templates: [template], hosts: HOSTS,
+    });
+    if (transport === "TCP") {
+      assert.equal(plan.entries.length, 0);
+      assert.equal(plan.skipped[0]?.reason, "tcp-not-forwarded");
+    } else {
+      assert.equal(plan.entries.length, 1, transport);
+      assert.equal(plan.entries[0].node.mieruTransport, "UDP", transport);
+    }
+  }
+});
+
 test("数据库行还原出新协议的字段，TLS 不看那一列", () => {
   const node = proxyNodeFromTemplateRow({
     id: 3,

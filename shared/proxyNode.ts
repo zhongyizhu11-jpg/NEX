@@ -68,6 +68,21 @@ export function proxyNodeOnlyUdp(node: { protocol?: unknown; mieruTransport?: un
 }
 
 /**
+ * These node protocols need TCP to carry ordinary proxied TCP traffic.
+ * Shadowsocks udp-relay is an additional capability, not a UDP-only
+ * replacement for its TCP connection. Mieru BOTH supports UDP transport,
+ * so the subscription planner can narrow it to UDP instead of excluding it.
+ */
+export function proxyNodeRequiresTcpTransport(node: { protocol?: unknown; mieruTransport?: unknown }): boolean {
+  const protocol = String(node.protocol ?? "").toLowerCase();
+  if (protocol === "mieru") {
+    const transport = String(node.mieruTransport ?? "").toUpperCase();
+    return transport !== "UDP" && transport !== "BOTH";
+  }
+  return ["vless", "vmess", "trojan", "shadowsocks", "anytls", "snell", "socks5"].includes(protocol);
+}
+
+/**
  * 这几个协议自带 TLS（Hysteria2 / TUIC 是 QUIC-TLS，AnyTLS 顾名思义），
  * 链接里不会写 security=tls，解析和渲染时都按「一定有 TLS」处理。
  */

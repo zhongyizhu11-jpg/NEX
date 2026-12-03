@@ -2,6 +2,7 @@ import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 
 import {
   forwardGroupMembers,
+  forwardGroups,
   forwardRules,
   hosts,
   proxyInbounds,
@@ -1215,6 +1216,19 @@ async function applyEffectiveEntryHosts(db: Awaited<ReturnType<typeof getDb>>, r
   const groupIds = Array.from(new Set(rules.map((rule) => Number(rule.forwardGroupId || 0)).filter((id) => id > 0)));
   const entryByGroup = new Map<number, { hostId: number; tunnelId: number }>();
   if (groupIds.length > 0) {
+    // A port-forward group may reference a separate entry group and have no
+    // local members. Resolve its true entry-group members before selecting the
+    // subscription address; otherwise the stale template hostId is published.
+    const groupRows = await db.select({
+      id: forwardGroups.id,
+      entryGroupId: forwardGroups.entryGroupId,
+    }).from(forwardGroups).where(inArray(forwardGroups.id, groupIds));
+    const effectiveMemberGroupId = new Map<number, number>();
+    for (const group of groupRows) {
+      const id = Number(group.id);
+      effectiveMemberGroupId.set(id, Number(group.entryGroupId || 0) || id);
+    }
+    const memberGroupIds = Array.from(new Set(groupIds.map((id) => effectiveMemberGroupId.get(id) || id)));
     const members = await db
       .select({
         groupId: forwardGroupMembers.groupId,
@@ -1222,14 +1236,19 @@ async function applyEffectiveEntryHosts(db: Awaited<ReturnType<typeof getDb>>, r
         tunnelId: forwardGroupMembers.tunnelId,
       })
       .from(forwardGroupMembers)
-      .where(and(inArray(forwardGroupMembers.groupId, groupIds), eq(forwardGroupMembers.isEnabled, true)))
+      .where(and(inArray(forwardGroupMembers.groupId, memberGroupIds), eq(forwardGroupMembers.isEnabled, true)))
       .orderBy(asc(forwardGroupMembers.priority), asc(forwardGroupMembers.id));
+    const firstMemberByGroup = new Map<number, { hostId: number; tunnelId: number }>();
     for (const member of members as any[]) {
       const groupId = Number(member.groupId);
       const hostId = Number(member.hostId || 0);
       const tunnelId = Number(member.tunnelId || 0);
-      if (entryByGroup.has(groupId) || (hostId <= 0 && tunnelId <= 0)) continue;
-      entryByGroup.set(groupId, { hostId, tunnelId });
+      if (firstMemberByGroup.has(groupId) || (hostId <= 0 && tunnelId <= 0)) continue;
+      firstMemberByGroup.set(groupId, { hostId, tunnelId });
+    }
+    for (const id of groupIds) {
+      const first = firstMemberByGroup.get(effectiveMemberGroupId.get(id) || id);
+      if (first) entryByGroup.set(id, first);
     }
   }
   const tunnelIds = Array.from(new Set([

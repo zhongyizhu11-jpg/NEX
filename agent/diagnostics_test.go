@@ -143,7 +143,7 @@ func TestRunDiagnosticsTaskResultShape(t *testing.T) {
 		{ID: "c9", Kind: "dial", Host: "203.0.113.9", Port: 443, Protocol: "tcp"},
 		{ID: "c10", Kind: "process", ForwardType: "realm", Port: 443, Protocol: "tcp"},
 		{ID: "c11", Kind: "process", ForwardType: "fxp", TunnelID: 7},
-		{ID: "c12", Kind: "nat", Port: 9000},
+		{ID: "c12", Kind: "nat", Port: 9000, Protocol: "tcp"},
 		{ID: "c13", Kind: "nat", Port: 9001},
 		{ID: "c14", Kind: "mystery"},
 	}}
@@ -186,6 +186,47 @@ func TestRunDiagnosticsTaskResultShape(t *testing.T) {
 		if !strings.Contains(string(raw), key) {
 			t.Errorf("json missing %s: %s", key, raw)
 		}
+	}
+}
+
+func TestDiagnosticsNATRequiresRealDNATAndBothProtocols(t *testing.T) {
+	env := fakeDiagnosticsEnv()
+	tests := []struct {
+		name     string
+		ruleset  string
+		protocol string
+		want     string
+	}{
+		{"both installed", "table inet forwardx { chain prerouting {\n tcp dport 13678 dnat ip to 172.81.104.166:44367\n udp dport 13678 dnat ip to 172.81.104.166:44367\n } }", "both", "pass"},
+		{"tcp only is not both", "table inet forwardx { chain prerouting {\n tcp dport 13678 dnat ip to 172.81.104.166:44367\n } }", "both", "fail"},
+		{"counter not DNAT", "table inet forwardx { chain forward {\n tcp dport 13678 counter accept\n udp dport 13678 counter accept\n } }", "both", "fail"},
+		{"udp only supported", "table inet forwardx { chain prerouting {\n udp dport 13678 dnat ip to 172.81.104.166:44367\n } }", "udp", "pass"},
+		{"tcp only supported", "table inet forwardx { chain prerouting {\n tcp dport 13678 dnat ip to 172.81.104.166:44367\n } }", "tcp", "pass"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			e := env
+			e.run = func(ctx context.Context, name string, args ...string) (string, error) {
+				if name == "nft" {
+					return tc.ruleset, nil
+				}
+				return "", errors.New("not found")
+			}
+			result := diagnosticsCheckNAT(context.Background(), e, diagnosticsCheck{Kind: "nat", Port: 13678, Protocol: tc.protocol})
+			if result.Status != tc.want {
+				t.Fatalf("status=%s expected=%s: %s", result.Status, tc.want, result.Summary)
+			}
+		})
+	}
+}
+
+func TestDiagnosticsNATIpTablesPreroutingOnly(t *testing.T) {
+	rules := "-A FORWARD -p tcp --dport 13678 -j ACCEPT\n" +
+		"-A PREROUTING -p tcp --dport 13678 -j DNAT --to-destination 172.81.104.166:44367\n" +
+		"-A PREROUTING -p udp --dport 13678 -j DNAT --to-destination 172.81.104.166:44367"
+	found := diagnosticsNATRulesForPort(rules, 13678, false)
+	if len(found["tcp"]) != 1 || len(found["udp"]) != 1 {
+		t.Fatalf("must count only iptables prerouting DNAT, got %+v", found)
 	}
 }
 
