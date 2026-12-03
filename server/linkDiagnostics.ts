@@ -27,6 +27,7 @@ import {
   agentCheckHints,
   agentCheckItems,
   evaluateConfigItems,
+  evaluatePortGroupRuntimeItem,
   evaluateDomainItem,
   evaluateHostItem,
   evaluatePortConflictItem,
@@ -539,6 +540,15 @@ async function planRule(plan: PlanBuilder, rule: any, options: { subjectKind: Di
     portPolicy: await portPolicyFacts(rule, tunnel, owner).catch(() => null),
     owner: await ownerFacts(rule.userId),
   }).map((item) => ({ kind: "panel" as const, item })));
+
+  if (dbBool(rule.isForwardGroupTemplate) && group) {
+    const groupRuntime = evaluatePortGroupRuntimeItem({
+      groupMode: group.groupMode,
+      groupForwardType: group.forwardType,
+      templateForwardType: rule.forwardType,
+    });
+    if (groupRuntime) plan.panel(groupRuntime);
+  }
 
   const target = String(rule.targetIp || "").trim();
   const targetPort = positive(rule.targetPort);
