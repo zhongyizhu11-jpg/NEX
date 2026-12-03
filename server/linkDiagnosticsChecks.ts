@@ -233,6 +233,31 @@ function ownerItems(facts: DiagnosticConfigFacts): DiagnosticItem[] {
   return items;
 }
 
+/**
+ * Port-forward groups own the effective backend. A user may edit a template's
+ * GOST setting while the runnable child still inherits nftables from its
+ * group. Surface this explicitly instead of reporting only the template's
+ * protocol as "available" and giving a misleading all-green checklist.
+ */
+export function evaluatePortGroupRuntimeItem(input: {
+  groupMode?: unknown;
+  groupForwardType?: unknown;
+  templateForwardType?: unknown;
+}): DiagnosticItem | null {
+  if (String(input.groupMode || "").toLowerCase() !== "port") return null;
+  const actual = String(input.groupForwardType || "").trim().toLowerCase();
+  const template = String(input.templateForwardType || "").trim().toLowerCase();
+  if (!actual || !template || actual === template) return null;
+  return item({
+    key: "config.portGroupRuntime",
+    group: "config",
+    title: "转发组实际运行工具",
+    status: "warn",
+    summary: `模板选择 ${template}，但端口转发组使用 ${actual}；成员子规则按组设置执行`,
+    hint: "检查转发组自身的转发工具设置及成员子规则，不能只修改模板",
+  });
+}
+
 export function evaluateConfigItems(facts: DiagnosticConfigFacts): DiagnosticItem[] {
   return [
     enabledItem(facts),
