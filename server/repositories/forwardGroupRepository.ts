@@ -1028,6 +1028,11 @@ export async function updateForwardGroup(id: number, data: Partial<InsertForward
     return await updateForwardGroupUnwatched(id, data, options);
   } finally {
     invalidateForwardGroupProbeTopologyAfterChange();
+    // Port-forward subscriptions can inherit their entry from this group's
+    // entryGroupId even when no template/child rule row changes. Invalidate
+    // both content and per-user context caches after a group edit so clients
+    // don't keep the former entry host until their cache TTL expires.
+    invalidateProxySubCacheAll();
   }
 }
 
