@@ -224,9 +224,39 @@ func TestDiagnosticsNATIpTablesPreroutingOnly(t *testing.T) {
 	rules := "-A FORWARD -p tcp --dport 13678 -j ACCEPT\n" +
 		"-A PREROUTING -p tcp --dport 13678 -j DNAT --to-destination 172.81.104.166:44367\n" +
 		"-A PREROUTING -p udp --dport 13678 -j DNAT --to-destination 172.81.104.166:44367"
-	found := diagnosticsNATRulesForPort(rules, 13678, false)
+	found := diagnosticsNATRulesForPort(rules, diagnosticsCheck{Port: 13678}, false)
 	if len(found["tcp"]) != 1 || len(found["udp"]) != 1 {
 		t.Fatalf("must count only iptables prerouting DNAT, got %+v", found)
+	}
+}
+
+func TestDiagnosticsNATMatchesEffectiveTarget(t *testing.T) {
+	tests := []struct {
+		name       string
+		rules      string
+		targetIP   string
+		targetPort int
+		nft        bool
+		want       bool
+	}{
+		{"wrong address", "tcp dport 13678 dnat ip to 192.0.2.99:44367", "192.0.2.20", 44367, true, false},
+		{"wrong port", "tcp dport 13678 dnat ip to 192.0.2.20:44368", "192.0.2.20", 44367, true, false},
+		{"wrong source cannot match target port", "tcp dport 44367 dnat ip to 192.0.2.20:13678", "192.0.2.20", 13678, true, false},
+		{"nft same-port range", "tcp dport 13670-13690 dnat ip to 192.0.2.20", "192.0.2.20", 13678, true, true},
+		{"nft set with range", "tcp dport { 443, 13670-13690 } dnat ip to 192.0.2.20", "192.0.2.20", 13678, true, true},
+		{"nft IPv6", "tcp dport 13678 dnat ip6 to [2001:db8::20]:44367", "2001:0db8::20", 44367, true, true},
+		{"nft translated range", "map fwx_pr_63_tcp {\n type inet_service : inet_service\n elements = { 13677 : 44366, 13678 : 44367 }\n}\n tcp dport 13677-13678 dnat ip to 192.0.2.20 : tcp dport map @fwx_pr_63_tcp", "192.0.2.20", 44367, true, true},
+		{"nft stale mapping", "map fwx_pr_63_tcp { elements = { 13678 : 44366 } }\n tcp dport 13677-13678 dnat ip to 192.0.2.20 : tcp dport map @fwx_pr_63_tcp", "192.0.2.20", 44367, true, false},
+		{"iptables translated range", "-A PREROUTING -p tcp -m tcp --dport 13670:13690 -j DNAT --to-destination 192.0.2.20:44359-44379/13670", "192.0.2.20", 44367, false, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			check := diagnosticsCheck{Port: 13678, TargetIP: tc.targetIP, TargetPort: tc.targetPort}
+			found := diagnosticsNATRulesForPort(tc.rules, check, tc.nft)
+			if got := len(found["tcp"]) == 1; got != tc.want {
+				t.Fatalf("matched=%t want=%t: %+v", got, tc.want, found)
+			}
+		})
 	}
 }
 

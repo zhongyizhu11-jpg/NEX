@@ -46,6 +46,7 @@ type PendingConfirm = Required<Pick<ConfirmOptions, "title" | "confirmText" | "c
 };
 
 const ConfirmDialogContext = createContext<((options: ConfirmOptions) => Promise<boolean>) | null>(null);
+const ConfirmDialogCloseBlockContext = createContext<() => boolean>(() => false);
 
 const DEFAULT_CONFIRM_TITLE = "确认操作";
 const DEFAULT_PENDING_TEXT = "处理中…";
@@ -65,6 +66,8 @@ function errorText(error: unknown): string {
 export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<PendingConfirm | null>(null);
   const pendingRef = useRef<PendingConfirm | null>(null);
+  const closingUntilRef = useRef(0);
+  const blocksBackgroundClose = useCallback(() => pendingRef.current !== null || Date.now() < closingUntilRef.current, []);
   // onConfirm 正在跑 / 上一次跑失败的原因。两者都只属于当前这一次确认，换一次确认就清掉。
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -72,6 +75,7 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
   const close = useCallback((confirmed: boolean) => {
     const current = pendingRef.current;
     pendingRef.current = null;
+    if (current) closingUntilRef.current = Date.now() + 360;
     setPending(null);
     setBusy(false);
     setFailure(null);
@@ -141,7 +145,9 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
 
   return (
     <ConfirmDialogContext.Provider value={contextValue}>
-      {children}
+      <ConfirmDialogCloseBlockContext.Provider value={blocksBackgroundClose}>
+        {children}
+      </ConfirmDialogCloseBlockContext.Provider>
       {/* 请求在路上时 ESC / 点遮罩 / 右上角 × 都不关：关了用户就不知道那一下到底成没成 */}
       <Dialog open={!!pending} onOpenChange={(open) => { if (!open && !busy) close(false); }}>
         {isMobile ? (
@@ -270,4 +276,8 @@ export function useConfirmDialog() {
     throw new Error("useConfirmDialog must be used within ConfirmDialogProvider");
   }
   return confirm;
+}
+
+export function useConfirmDialogCloseBlock() {
+  return useContext(ConfirmDialogCloseBlockContext);
 }

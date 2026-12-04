@@ -15,6 +15,7 @@ import { forwardGroupModeOf, isUserspaceForwardType } from "@shared/forwardTypes
 import { prefetchReactGlobe } from "@/lib/reactGlobeLoader";
 
 import { formatBytes } from "@shared/formatBytes";
+import { proxyNodeOnlyUdp, proxyNodeRequiresTcpTransport } from "@shared/proxyNode";
 import AnimatedStatValue from "@/components/AnimatedStatValue";
 import AutoAnimateContainer from "@/components/AutoAnimateContainer";
 import DashboardLayout from "@/components/DashboardLayout";
@@ -2483,6 +2484,7 @@ function RulesContent() {
       utils.rules.listPage.invalidate();
       utils.rules.mapItems.invalidate();
       utils.rules.listSummary.invalidate();
+      void utils.proxySubscriptions.preview.invalidate();
       setShowDialog(false);
       resetForm();
       toast.success("规则已更新");
@@ -2493,7 +2495,6 @@ function RulesContent() {
        */
       const binding = (data as any)?.proxyNodeBinding;
       if (binding) {
-        utils.proxySubscriptions.preview.invalidate();
         void utils.proxySubscriptions.targetMismatchRuleIds.invalidate();
         utils.proxySubscriptions.listNodes.invalidate();
         if (binding.kind === "released") {
@@ -2691,6 +2692,13 @@ function RulesContent() {
   /** 规则表单「选我的节点」：自己的、启用着、有地址和端口的节点。 */
   // 落地池的池节点带着池（2.3.500）：目标选它就是在池里几台分（server/landingRouteTarget.ts）
   const targetNodeOptions = useMemo(() => routeNodeOptionsOf((proxyNodesQuery.data || []) as any[]), [proxyNodesQuery.data]);
+  const proxyNodeTransportById = useMemo(() => new Map<number, "tcp" | "udp">(
+    (proxyNodesQuery.data || []).flatMap<[number, "tcp" | "udp"]>((node) => {
+      if (proxyNodeOnlyUdp(node)) return [[Number(node.id), "udp"]];
+      if (proxyNodeRequiresTcpTransport(node)) return [[Number(node.id), "tcp"]];
+      return [];
+    }),
+  ), [proxyNodesQuery.data]);
   const proxyNodeNameById = useMemo(() => {
     const map = new Map<number, string>();
     for (const node of (proxyNodesQuery.data || []) as any[]) {
@@ -3253,14 +3261,6 @@ function RulesContent() {
         if (!confirmed) return;
       }
     }
-    if (editingId && editingOriginalProtocol === "both" && form.protocol !== "both") {
-      const confirmed = await confirmDialog({
-        title: "确认缩小协议范围",
-        description: `当前规则同时转发 TCP 和 UDP。保存后将只保留 ${form.protocol.toUpperCase()}，另一协议的监听会被停止。`,
-        confirmText: "继续保存",
-      });
-      if (!confirmed) return;
-    }
     /*
       出口：端口转发这条路上照表单发；别的路（隧道 / 转发链 / 转发组）编辑时发「直接连接」把旧出口清掉，新建时不发。
       外部链接不改就不发（服务端保留原来加密存着的那条）。
@@ -3274,7 +3274,7 @@ function RulesContent() {
       }
       : editingId ? { egressType: "none" as const } : {};
     if (editingId) {
-      updateMutation.mutate({
+      const update = {
         id: editingId,
         hostId: isForwardGroupRouteMode ? undefined : form.hostId!,
         // 更新接口要求名称非空；清空名称时和新建一样按目标自动生成，而不是报错。
@@ -3298,7 +3298,21 @@ function RulesContent() {
         ...failoverPayload,
         ...egressPayload,
         ...limitPayload,
-      });
+      };
+      if (editingOriginalProtocol === "both" && form.protocol !== "both") {
+        await confirmDialog({
+          title: "确认缩小协议范围",
+          description: `当前规则同时转发 TCP 和 UDP。保存后将只保留 ${form.protocol.toUpperCase()}，另一协议的转发会停止。`
+            + (form.targetNodeId && proxyNodeTransportById.get(form.targetNodeId) === (form.protocol === "udp" ? "tcp" : "udp")
+              ? " 已绑定的节点需要另一种协议，这条转发会从订阅中移除。"
+              : ""),
+          confirmText: "继续保存",
+          confirmPendingText: "保存中…",
+          onConfirm: () => updateMutation.mutateAsync(update),
+        });
+      } else {
+        updateMutation.mutate(update);
+      }
     } else {
       createMutation.mutate({
         userId: createOwnerUserId,
@@ -3848,7 +3862,7 @@ function RulesContent() {
    * 「在订阅里」这一小块。没绑就什么都不显示 —— 大多数转发跟订阅无关，
    * 给每一行都挂个「未加入订阅」只是噪音。
    */
-  const useRuleSourceBadgesResult = useRuleSourceBadges({ subscriptionAllowed, proxyNodeNameById, driftedRuleIds, hostById, setPolicyRuleId });
+  const useRuleSourceBadgesResult = useRuleSourceBadges({ subscriptionAllowed, proxyNodeNameById, proxyNodeTransportById, driftedRuleIds, hostById, setPolicyRuleId });
   const { renderSubscriptionBadge, renderFailoverLineBadge, renderSubscriptionMark } = useRuleSourceBadgesResult;
 
   /**

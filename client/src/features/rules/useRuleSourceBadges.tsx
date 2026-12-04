@@ -11,6 +11,7 @@ import { AlertTriangle, GitBranch, Zap } from "lucide-react";
 export type UseRuleSourceBadgesContext = {
   subscriptionAllowed: boolean;
   proxyNodeNameById: Map<number, string>;
+  proxyNodeTransportById: Map<number, "tcp" | "udp">;
   driftedRuleIds: Set<number>;
   hostById: Map<number, any>;
   setPolicyRuleId: any /* 原类型 Dispatch<SetStateAction<number | null>>… 引用了拿不到的 Dispatch，手动收拾 */;
@@ -23,7 +24,11 @@ export type UseRuleSourceBadgesResult = {
 };
 
 export function useRuleSourceBadges(ctx: UseRuleSourceBadgesContext): UseRuleSourceBadgesResult {
-  const { subscriptionAllowed, proxyNodeNameById, driftedRuleIds, hostById, setPolicyRuleId } = ctx;
+  const { subscriptionAllowed, proxyNodeNameById, proxyNodeTransportById, driftedRuleIds, hostById, setPolicyRuleId } = ctx;
+  const getBlockedTransport = (rule: RuleCardRule) => {
+    const required = proxyNodeTransportById.get(Number(rule.proxyNodeId));
+    return (rule.protocol === "tcp" && required === "udp") || (rule.protocol === "udp" && required === "tcp") ? required : undefined;
+  };
   const renderSubscriptionBadge = (rule: any, placement: "table" | "card" = "table") => {
     if (!subscriptionAllowed) return null;
     const nodeId = Number(rule?.proxyNodeId || 0);
@@ -32,7 +37,17 @@ export function useRuleSourceBadges(ctx: UseRuleSourceBadgesContext): UseRuleSou
     const visible = rule?.proxyNodeVisible !== false;
     const drifted = driftedRuleIds.has(Number(rule?.id || 0));
     // 卡片上正常的「订阅」写在名字后面（renderSubscriptionMark），这里只剩指向已变那种要人看的。
-    if (placement === "card" && !drifted) return null;
+    const blockedTransport = visible ? getBlockedTransport(rule) : undefined;
+    if (placement === "card" && !drifted && !blockedTransport) return null;
+    if (blockedTransport) {
+      return (
+        <Badge variant="outline" className="w-fit whitespace-nowrap text-[11px] text-[var(--fx-warn-text)]"
+          title={`已绑定「${nodeName}」，但节点需要 ${blockedTransport.toUpperCase()}，这条转发未发布到订阅。`}>
+          <AlertTriangle className="mr-1 h-3 w-3" />
+          订阅·协议不匹配
+        </Badge>
+      );
+    }
     /*
       绑定和现实对不上了：这条线路还在订阅里，但客户端会拿着「nodeName」那个落地的
       凭据去连现在这个目标。比「少一条线路」严重，所以用警示色，别混在正常的订阅角标里。
@@ -78,6 +93,7 @@ export function useRuleSourceBadges(ctx: UseRuleSourceBadgesContext): UseRuleSou
     if (driftedRuleIds.has(Number(rule?.id || 0))) return null;
     const nodeName = proxyNodeNameById.get(nodeId) || "落地节点";
     const visible = rule?.proxyNodeVisible !== false;
+    if (visible && getBlockedTransport(rule)) return null;
     return (
       <span
         className="fx-rule-mark"

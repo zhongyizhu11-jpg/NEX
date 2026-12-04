@@ -297,8 +297,10 @@ const TRANSPORTS = new Set<ProxyNodeTransport>(PROXY_NODE_TRANSPORTS);
  * 去连只会超时；只放 UDP 的反过来。转发的协议没查（缺省）或者两个都放，就原样留着。
  */
 function relayedForRuleProtocol(node: ProxyNode, ruleProtocol: unknown): ProxyNode {
-  if (node.protocol !== "mieru" || String(node.mieruTransport || "").toUpperCase() !== "BOTH") return node;
   const forwarded = text(ruleProtocol).toLowerCase();
+  // SS UDP relay also needs a UDP lane on the client-facing forward.
+  if (node.protocol === "shadowsocks" && forwarded === "tcp" && node.udp) return { ...node, udp: false };
+  if (node.protocol !== "mieru" || String(node.mieruTransport || "").toUpperCase() !== "BOTH") return node;
   if (forwarded === "tcp") return { ...node, mieruTransport: "TCP" };
   if (forwarded === "udp") return { ...node, mieruTransport: "UDP" };
   return node;

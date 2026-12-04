@@ -290,6 +290,8 @@ function planEntryListener(plan: PlanBuilder, input: {
   port: number;
   protocol: string;
   forwardType: string;
+  targetIp?: string;
+  targetPort?: number;
   tunnel?: any | null;
   group?: DiagnosticGroup;
   label?: string;
@@ -302,7 +304,7 @@ function planEntryListener(plan: PlanBuilder, input: {
   const where = input.label ? `${input.label} ` : "";
   const kernel = !input.tunnel && !isUserspaceForwardType(forwardType);
   if (kernel) {
-    plan.agent(hostId, group, `${where}内核转发规则（端口 ${port}）`, { kind: "nat", port, protocol, forwardType });
+    plan.agent(hostId, group, `${where}内核转发规则（端口 ${port}）`, { kind: "nat", port, protocol, forwardType, targetIp: input.targetIp, targetPort: input.targetPort });
   } else {
     plan.agent(hostId, group, `${where}端口 ${port}/${protocol === "both" ? "tcp+udp" : protocol} 在监听`, { kind: "listen", port, protocol });
   }
@@ -574,7 +576,7 @@ async function planRule(plan: PlanBuilder, rule: any, options: { subjectKind: Di
           what: "规则", running: dbBool(child.isRunning), hostOnline: plan.online(hostId),
         }));
         planEntryListener(plan, {
-          hostId, port: positive(child.sourcePort), protocol: child.protocol, forwardType: child.forwardType,
+          hostId, port: positive(child.sourcePort), protocol: child.protocol, forwardType: child.forwardType, targetIp: String(child.targetIp || target), targetPort: positive(child.targetPort) || targetPort,
           group: isEntry ? "entry" : "link", label: isEntry ? undefined : `「${plan.name(hostId)}」`,
         });
       }
@@ -602,7 +604,7 @@ async function planRule(plan: PlanBuilder, rule: any, options: { subjectKind: Di
     for (const child of children.slice(0, 8)) {
       const hostId = positive(child.hostId);
       plan.panel(evaluateRuntimeItem({ key: `runtime.rule:${child.id}`, group: "entry", hostId, hostName: plan.name(hostId), what: "规则", running: dbBool(child.isRunning), hostOnline: plan.online(hostId) }));
-      planEntryListener(plan, { hostId, port: positive(child.sourcePort), protocol: child.protocol, forwardType: child.forwardType, label: `「${plan.name(hostId)}」` });
+      planEntryListener(plan, { hostId, port: positive(child.sourcePort), protocol: child.protocol, forwardType: child.forwardType, targetIp: String(child.targetIp || target), targetPort: positive(child.targetPort) || targetPort, label: `「${plan.name(hostId)}」` });
     }
     await planPortConflict(plan, rule, Array.from(new Set(children.map((child) => positive(child.hostId)))), [Number(rule.id), ...children.map((child) => Number(child.id))]);
     await planTargetAddress(plan, target);
@@ -649,7 +651,7 @@ async function planRule(plan: PlanBuilder, rule: any, options: { subjectKind: Di
   plan.panel(evaluateRuntimeItem({ key: `runtime.rule:${rule.id}`, group: "entry", hostId: entryHostId, hostName: plan.name(entryHostId), what: "规则", running: dbBool(rule.isRunning), hostOnline: plan.online(entryHostId) }));
   await planPortConflict(plan, rule, [entryHostId], [Number(rule.id)]);
   await planEntryDomains(plan, rule, entryHostId);
-  planEntryListener(plan, { hostId: entryHostId, port: positive(rule.sourcePort), protocol: rule.protocol, forwardType: rule.forwardType });
+  planEntryListener(plan, { hostId: entryHostId, port: positive(rule.sourcePort), protocol: rule.protocol, forwardType: rule.forwardType, targetIp: target, targetPort });
   await planTargetAddress(plan, target);
   if (await planEgressPath(plan, rule, entryHostId, target, targetPort)) return;
   planTargetDial(plan, entryHostId, target, targetPort, rule.protocol);

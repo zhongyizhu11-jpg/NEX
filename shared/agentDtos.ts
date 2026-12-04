@@ -205,6 +205,7 @@ export type SelfTestMeta =
       primaryExitHostId?: number;
       /** 入口现测到这台出口的那一行（line-segment）；入口真实上报里有这一段时不测 */
       entryExitTestId?: number;
+      entryExitTests?: { entryHostId: number; testId: number }[];
     }
   | {
       kind: "forward-via-tunnel-entry";

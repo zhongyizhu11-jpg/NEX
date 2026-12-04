@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { liveEntryExitSegment, tcpingEntryExitSegment, waitViaExitSegment } from "./selfTestViaExit";
+import { liveEntryExitSegment, tcpingEntryExitSegment, viaExitSegmentDetail, waitViaExitEntries, waitViaExitSegment } from "./selfTestViaExit";
 import type { LiveRuleReport } from "./balanceLive";
 
 /*
@@ -158,4 +158,27 @@ test("诊断从扛流量的出口测：入口 → 出口那一段用这台的（
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test("multi-entry diagnostics keep each Agent result on its own entrance", async () => {
+  const entrances = await waitViaExitEntries({
+    ruleId: 62,
+    exitHostId: 7,
+    tests: [
+      { entryHostId: 1, testId: 10 },
+      { entryHostId: 2, testId: 11 },
+      { entryHostId: 3, testId: 12 },
+    ],
+    waitMs: 10,
+    loadTest: async (id) => id === 10
+      ? { status: "success", latencyMs: 7 }
+      : id === 11 ? { status: "failed", message: "i/o timeout" } : { status: "timeout" },
+  });
+  assert.equal(entrances[0].segment?.latencyMs, 7);
+  assert.equal(entrances[1].segment?.entryHostId, 2);
+  assert.equal(entrances[1].segment?.probeStatus, "timeout");
+  assert.equal(entrances[2].segment, null);
+  assert.match(viaExitSegmentDetail(entrances[2].segment, {
+    entryHostId: 3, exitHostId: 7, entryName: "entry3", exitName: "exit7",
+  }).message || "", /未返回/);
 });

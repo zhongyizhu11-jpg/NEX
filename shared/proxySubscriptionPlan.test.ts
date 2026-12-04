@@ -894,6 +894,8 @@ test("Shadowsocks UDP Relay 不代表可用 UDP-only 转发承载 TCP", () => {
     } else {
       assert.equal(plan.entries.length, 1, `protocol=${protocol}`);
       assert.equal(plan.entries[0].node.protocol, "shadowsocks");
+      assert.equal(plan.entries[0].node.udp, protocol !== "tcp", `protocol=${protocol}`);
+      assert.equal(ss.udp, true, "relay plan must not change the source node");
     }
   }
 });

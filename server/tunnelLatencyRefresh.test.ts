@@ -160,3 +160,19 @@ test("tunnel latency wait rechecks after a signal precedes transaction visibilit
   assert.equal(queries, 3);
   assert.equal(signals.pendingWaiterCount(12), 0);
 });
+
+test("multi-entry diagnosis waits past the first result even when the total row stays the same", async () => {
+  let completedEntries = 0;
+  const row = { id: 51 };
+  const result = await waitForTunnelLatencyRefresh({
+    tunnelId: 11,
+    baselineId: 50,
+    waitMs: 200,
+    crossProcessPollMs: 1,
+    signals: new TunnelLatencyRefreshSignals(),
+    loadLatest: async () => { completedEntries += 1; return row; },
+    acceptLatest: async () => completedEntries >= 2,
+  });
+  assert.equal(result, row);
+  assert.equal(completedEntries, 2);
+});

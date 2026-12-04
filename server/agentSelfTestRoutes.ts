@@ -30,7 +30,7 @@ import {
 } from "./tunnelLatencyDetails";
 import { FORWARD_TUNNEL_LATENCY_WAIT_MS } from "./selfTestTiming";
 import { liveBalanceForRule } from "./balanceLive";
-import { viaExitSegmentDetail, waitViaExitSegment } from "./selfTestViaExit";
+import { viaExitSegmentDetail, waitViaExitEntries, waitViaExitSegment } from "./selfTestViaExit";
 
 // 入口现测到在用出口的那一次（line-segment，8 秒超时）最多等多久
 const VIA_EXIT_SEGMENT_WAIT_MS = 10_000;
@@ -203,7 +203,25 @@ agentRouter.post("/api/agent/selftest-result", async (req: Request, res: Respons
     */
     const viaExit = meta?.kind === "forward-via-tunnel" && meta.viaActiveExit === true
       && Number(meta.exitHostId || 0) > 0 && Number(meta.exitHostId) !== Number(meta.primaryExitHostId || 0);
-    const viaSegment = viaExit && meta?.kind === "forward-via-tunnel"
+    const entryExitTests = meta?.kind === "forward-via-tunnel" ? meta.entryExitTests || [] : [];
+    const entryExitDetails = meta?.kind === "forward-via-tunnel" && entryExitTests.length > 0
+      ? await waitViaExitEntries({
+        ruleId: Number(t.ruleId),
+        exitHostId: Number(meta.exitHostId),
+        tests: entryExitTests,
+        waitMs: FORWARD_TUNNEL_LATENCY_WAIT_MS,
+        loadTest: (id) => db.getForwardTestById(id),
+      })
+      : [];
+    const measuredEntries = entryExitDetails.flatMap(({ segment }) => segment ? [segment] : []);
+    const preferredEntryId = meta?.kind === "forward-via-tunnel" ? Number(meta.entryHostId || 0) : 0;
+    const measuredTunnelSegment = measuredEntries.find((segment) => segment.entryHostId === preferredEntryId && !segment.isTimeout)
+      || measuredEntries.find((segment) => !segment.isTimeout)
+      || measuredEntries[0]
+      || null;
+    const viaSegment = entryExitTests.length > 0
+      ? measuredTunnelSegment
+      : viaExit && meta?.kind === "forward-via-tunnel"
       ? await waitViaExitSegment({
         ruleId: Number(t.ruleId),
         entryHostId: Number(meta.entryHostId || 0),
@@ -215,11 +233,20 @@ agentRouter.post("/api/agent/selftest-result", async (req: Request, res: Respons
         loadTest: (id) => db.getForwardTestById(id),
       })
       : null;
-    const refreshedTunnelLatency = meta?.kind === "forward-via-tunnel" && typeof meta.tunnelId === "number" && !viaExit
+    const testedTunnel = meta?.kind === "forward-via-tunnel" ? await db.getTunnelById(meta.tunnelId) : null;
+    const expectedEntryIds = testedTunnel && Number(testedTunnel.entryGroupId || 0) > 0 && !viaExit && entryExitTests.length === 0
+      ? await tunnelEntryHostIdList(testedTunnel)
+      : [];
+    const refreshedTunnelLatency = meta?.kind === "forward-via-tunnel" && typeof meta.tunnelId === "number" && !viaExit && entryExitTests.length === 0
       ? await waitForTunnelLatencyRefresh({
         tunnelId: meta.tunnelId,
         baselineId: tunnelLatencyBaselineId,
         loadLatest: db.getLatestTunnelLatency,
+        acceptLatest: expectedEntryIds.length > 1 ? async (row) => {
+          const details = await loadFreshTunnelAutoDetails(testedTunnel, row);
+          const completedEntries = new Set(details.filter((detail) => detail.hopIndex === 0).map((detail) => detail.fromHostId));
+          return expectedEntryIds.every((id) => completedEntries.has(id));
+        } : undefined,
         waitMs: FORWARD_TUNNEL_LATENCY_WAIT_MS,
       })
       : null;
@@ -272,7 +299,7 @@ agentRouter.post("/api/agent/selftest-result", async (req: Request, res: Respons
       console.warn(`[TunnelTest] tunnel=${meta.tunnelId} legacy hop result without durable batch test=${testId} ${hopLabel}`);
     }
     if (meta?.kind === "forward-via-tunnel" && typeof meta.tunnelId === "number") {
-      const tunnel = await db.getTunnelById(meta.tunnelId);
+      const tunnel = testedTunnel;
       const tunnelLatencyRefreshed = !viaExit && tunnelLatencySampleIsAfterBaseline(
         refreshedTunnelLatency,
         tunnelLatencyBaselineId,
@@ -288,7 +315,7 @@ agentRouter.post("/api/agent/selftest-result", async (req: Request, res: Respons
       const memoryLeg = !viaExit && !tunnelLatencyRefreshed && !tunnelProbeReused
         ? tunnelExitLatency(meta.tunnelId, Number(meta.exitHostId || 0) || Number(tunnel?.exitHostId || 0))
         : null;
-      const tunnelLatency = viaExit
+      const tunnelLatency = viaExit || entryExitTests.length > 0
         ? (viaSegment ? { latencyMs: viaSegment.latencyMs, isTimeout: viaSegment.isTimeout, recordedAt: new Date(viaSegment.recordedAt) } : null)
         : tunnelLatencyRefreshed || tunnelProbeReused
           ? refreshedTunnelLatency
@@ -308,7 +335,7 @@ agentRouter.post("/api/agent/selftest-result", async (req: Request, res: Respons
       if (cleanLatency != null || !success) {
         recordRuleTargetLeg({ ruleId: t.ruleId, tunnelId: meta.tunnelId, exitHostId: diagnosedExitHostId, primaryHostId: tunnel?.exitHostId, ms: success ? cleanLatency : null });
       }
-      if (viaExit && viaSegment && viaSegment.source === "tcping") {
+      if (viaExit && viaSegment?.source === "tcping" && viaSegment.entryHostId === preferredEntryId) {
         recordTunnelExitLeg(meta.tunnelId, diagnosedExitHostId, viaSegment.isTimeout ? null : viaSegment.latencyMs, viaSegment.recordedAt);
       }
       const combinedLatency = combineTunnelRuleLatencySample({
@@ -329,7 +356,18 @@ agentRouter.post("/api/agent/selftest-result", async (req: Request, res: Respons
       const tunnelLatencyMs = tunnelSegment && !tunnelSegment.isTimeout && tunnelSegment.latencyMs > 0
         ? Number(tunnelSegment.latencyMs)
         : 0;
-      let tunnelDetails: any[] = viaExit
+      const entryProbeNames = entryExitDetails.length > 0
+        ? new Map((await db.getHostsByIds([...entryExitDetails.map(({ entryHostId }) => entryHostId), diagnosedExitHostId]))
+          .map((entry) => [Number(entry.id), String(entry.name || "")]))
+        : null;
+      let tunnelDetails: any[] = entryProbeNames
+        ? entryExitDetails.map(({ entryHostId, segment }) => viaExitSegmentDetail(segment, {
+          entryHostId,
+          exitHostId: diagnosedExitHostId,
+          entryName: entryProbeNames.get(entryHostId) || `主机 #${entryHostId}`,
+          exitName: entryProbeNames.get(diagnosedExitHostId) || `主机 #${diagnosedExitHostId}`,
+        }))
+        : viaExit
         ? [viaExitSegmentDetail(viaSegment, {
           entryHostId: Number(meta.entryHostId || 0),
           exitHostId: Number(meta.exitHostId || 0),
@@ -387,7 +425,11 @@ agentRouter.post("/api/agent/selftest-result", async (req: Request, res: Respons
         `隧道整体链路测试 ${overallSuccess ? "成功" : overallTimedOut ? "超时" : "失败"}`,
         `出口到目标 ${target}${success ? ` ${cleanLatency}ms` : ""}${resolvedTargetText ? `，${resolvedTargetText}` : ""}`,
       ];
-      if (viaExit) {
+      if (entryExitDetails.length > 0) {
+        const missing = entryExitDetails.length - measuredEntries.length;
+        const passed = measuredEntries.filter((segment) => !segment.isTimeout).length;
+        messageParts.push(`入口 ${entryExitDetails.length} 台：${passed} 台连通，${measuredEntries.length - passed} 台失败，${missing} 台未返回`);
+      } else if (viaExit) {
         // 段名写测目标的那台出口（不是主出口）
         const exitName = viaNames![1];
         if (tunnelLatencyMs > 0) messageParts.push(`入口到 ${exitName} ${tunnelLatencyMs}ms${viaSegment?.source === "live" ? "（入口实时探测）" : ""}`);

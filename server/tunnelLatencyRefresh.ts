@@ -69,6 +69,7 @@ export async function waitForTunnelLatencyRefresh<T>(input: {
   tunnelId: number;
   baselineId: number;
   loadLatest: (tunnelId: number) => Promise<T>;
+  acceptLatest?: (row: T) => Promise<boolean>;
   waitMs?: number;
   crossProcessPollMs?: number;
   signals?: TunnelLatencyRefreshSignals;
@@ -82,7 +83,7 @@ export async function waitForTunnelLatencyRefresh<T>(input: {
   const signals = input.signals || tunnelLatencyRefreshSignals;
   let observedVersion = signals.version(input.tunnelId);
   let latest = await input.loadLatest(input.tunnelId);
-  if (isNewTunnelLatency(latest, input.baselineId)) return latest;
+  if (isNewTunnelLatency(latest, input.baselineId) && (!input.acceptLatest || await input.acceptLatest(latest))) return latest;
 
   while (Date.now() < deadline) {
     const remainingMs = deadline - Date.now();
@@ -95,7 +96,7 @@ export async function waitForTunnelLatencyRefresh<T>(input: {
     );
     if (nextVersion !== null) observedVersion = nextVersion;
     latest = await input.loadLatest(input.tunnelId);
-    if (isNewTunnelLatency(latest, input.baselineId)) return latest;
+    if (isNewTunnelLatency(latest, input.baselineId) && (!input.acceptLatest || await input.acceptLatest(latest))) return latest;
     if (nextVersion === null && isFinalWait) return latest;
   }
 
