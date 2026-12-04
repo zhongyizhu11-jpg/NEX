@@ -24,6 +24,7 @@
   的建组 / 建线路，用来在没 docker 的地方核对接口形状。
 */
 import { spawnSync } from "node:child_process";
+import dgram from "node:dgram";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
@@ -612,6 +613,95 @@ async function runScenario(hosts: Hosts, lines: Lines) {
   });
 }
 
+function udpEcho(socket: dgram.Socket, port: number): Promise<boolean> {
+  const data = Buffer.from(`nex-e2e-${crypto.randomUUID()}`);
+  return new Promise((resolve) => {
+    const finish = (ok: boolean) => {
+      clearTimeout(timer);
+      socket.off("message", onMessage);
+      resolve(ok);
+    };
+    const onMessage = (reply: Buffer) => {
+      if (reply.equals(data)) finish(true);
+    };
+    const timer = setTimeout(() => finish(false), 750);
+    socket.on("message", onMessage);
+    socket.send(data, port, NET.entry, (error) => {
+      if (error) finish(false);
+    });
+  });
+}
+
+async function runForwardEngineMatrix(hosts: Hosts) {
+  const types = ["gost", "nftables", "gost", "iptables", "gost", "realm", "gost", "socat", "gost", "nginx", "gost"] as const;
+  const protocols = ["tcp", "udp", "both"] as const;
+  const describeGroup = (protocol: (typeof protocols)[number]) => ({
+    name: `e2e runtime ${protocol}`,
+    groupMode: "port",
+    groupType: "host",
+    protocol,
+    members: [{ memberType: "host", hostId: hosts.entry, priority: 0, isEnabled: true }],
+  });
+  await panel.mutate("system.updateSettings", { forwardProtocols: { nginx: true } });
+  const rules: Array<{ protocol: (typeof protocols)[number]; port: number; group: { id: number }; udp: dgram.Socket }> = [];
+  for (const [index, protocol] of protocols.entries()) {
+    const port = 18110 + index;
+    const group = await panel.mutate<{ id: number }>("forwardGroups.create", {
+      ...describeGroup(protocol), forwardType: "gost",
+    });
+    await panel.mutate("rules.create", {
+      name: `e2e engine ${protocol}`, forwardGroupId: group.id, sourcePort: port,
+      protocol, forwardType: "gost", targetIp: NET.target, targetPort: TARGET_PORT,
+    });
+    rules.push({ protocol, port, group, udp: dgram.createSocket("udp4") });
+  }
+  const dualPort = rules.find((rule) => rule.protocol === "both")!.port;
+  let previousTcp: net.Socket | undefined;
+  try {
+    for (const [index, type] of types.entries()) {
+      await step(`端口转发 ${types[index - 1] ?? "新建"} → ${type}：TCP、UDP、TCP + UDP`, async () => {
+        if (index > 0) {
+          for (const { protocol, group } of rules) {
+            await panel.mutate("forwardGroups.update", { ...describeGroup(protocol), id: group.id, forwardType: type });
+          }
+        }
+        if (DRY_RUN) return;
+        await Promise.all(rules.map(({ protocol, port, udp }) => until(
+          `${type}/${protocol} 已接管 ${port} 并能与落地交换数据`,
+          async () => {
+            const owner = spawnSync("docker", [
+              "compose", "-f", COMPOSE_FILE, "-p", COMPOSE_PROJECT, "exec", "-T", "entry",
+              "cat", `/var/lib/forwardx-agent/port_${port}.fwtype`,
+            ], { encoding: "utf8", timeout: 5_000, env: { ...process.env, ...composeEnv } });
+            if (owner.status !== 0 || owner.stdout.trim() !== type) return false;
+            const [tcpOk, udpOk] = await Promise.all([
+              connectThrough(NET.entry, port, 750).then(({ socket, peer }) => {
+                socket.destroy();
+                return peer === NET.entry;
+              }, () => false),
+              udpEcho(udp, port),
+            ]);
+            return tcpOk === (protocol !== "udp") && udpOk === (protocol !== "tcp");
+          },
+          90_000,
+        )));
+        if (previousTcp) {
+          const survived = !previousTcp.destroyed && await echoAlive(previousTcp, `old-session-${index}`, 1_000);
+          log(`${types[index - 1]} → ${type} 既有 TCP 会话${survived ? "继续通" : "需重连"}`);
+          report.measurements[`${types[index - 1]}-to-${type}-existing-tcp-survived`] = Number(survived);
+          previousTcp.destroy();
+        }
+        previousTcp = (await connectThrough(NET.entry, dualPort)).socket;
+      });
+    }
+  } finally {
+    previousTcp?.destroy();
+    for (const { udp } of rules) {
+      try { udp.close(); } catch { /* DRY_RUN skips opening the socket. */ }
+    }
+  }
+}
+
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   await setupPanel();
@@ -623,9 +713,11 @@ async function main() {
       const status = await routeStatus(ruleId);
       log(`干跑：${name} ruleId=${ruleId} paths=${JSON.stringify(status.paths.map((row) => ({ key: row.key, dial: row.dial, hops: row.hops.map((hop) => hop.hostId) })))}`);
     }
+    await runForwardEngineMatrix(hosts);
     return;
   }
   await runScenario(hosts, lines);
+  await runForwardEngineMatrix(hosts);
 }
 
 main()
