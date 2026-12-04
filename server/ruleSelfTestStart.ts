@@ -194,7 +194,7 @@ export async function startRuleSelfTest(rule: Awaited<ReturnType<typeof db.getFo
         db.getHostById(testExitHostId),
         viaActiveExit ? hopRepo.getTunnelExitNodes(Number(tunnel.id)) : Promise.resolve([]),
       ]);
-      const endpoint = extraExits.find((exit) => Number(exit.hostId) === testExitHostId);
+      const endpoint = extraExits.find((exit: { hostId: unknown; listenPort?: unknown; connectHost?: unknown }) => Number(exit.hostId) === testExitHostId);
       const address = viaActiveExit
         ? liveExit?.host || (endpoint ? selectTunnelHopDialAddress(endpoint, exitHost, tunnel) : "")
         : selectTunnelDialAddress(tunnel, exitHost);
