@@ -24,10 +24,11 @@ import { notifyTunnelLatencyRefresh } from "../tunnelLatencyRefresh";
 import { normalizeAgentProbeCounts } from "../../shared/agentDtos";
 import { normalizeTrafficCounterBytes } from "../../shared/trafficCounterBytes";
 import { getProbeCounterStatistics } from "./probeCounterRepository";
-import { SELF_TEST_MAX_LIFETIME_SECONDS } from "../selfTestTiming";
+import { SELF_TEST_DISPATCH_TIMEOUT_SECONDS, SELF_TEST_MAX_LIFETIME_SECONDS } from "../selfTestTiming";
 import { reconcileHostTrafficPolicy } from "../hostTrafficPolicy";
 import { onHostDeleted } from "../entityCleanup";
 import { ignoreErrorWith } from "../ignoredError";
+import { forwardTestRequestMessage } from "./forwardTestRepository";
 import { loadAverageFromStored } from "../../shared/hostLoadAverage";
 
 export const TRAFFIC_BUCKET_MINUTES = 30;
@@ -3765,72 +3766,58 @@ export async function timeoutStaleForwardTests(
   const baseTimeoutSeconds = Math.max(1, Math.floor(Number(ttlSeconds) || 60));
   const nowMs = Date.now();
   const nowSec = Math.floor(nowMs / 1000);
-  const baseCutoffSec = Math.floor((nowMs - baseTimeoutSeconds * 1000) / 1000);
+  const dispatchCutoffSec = nowSec - SELF_TEST_DISPATCH_TIMEOUT_SECONDS;
+  const lifetimeCutoffSec = nowSec - SELF_TEST_MAX_LIFETIME_SECONDS;
+  const q = quoteIdentifier;
   const candidates = await queryRaw<ActiveForwardTestCandidate>(
-    `SELECT ${quoteIdentifier("id")}, ${quoteIdentifier("ruleId")}, ${quoteIdentifier("hostId")}, ${quoteIdentifier("message")},
-            ${quoteIdentifier("requestMessage")}, ${quoteIdentifier("batchId")}, ${quoteIdentifier("firstDispatchedAt")},
-            ${quoteIdentifier("status")}, ${quoteIdentifier("createdAt")}, ${quoteIdentifier("updatedAt")}
-     FROM ${quoteIdentifier("forward_tests")}
-     WHERE (${quoteIdentifier("status")} = 'pending' AND ${quoteIdentifier("createdAt")} < ?)
-        OR (${quoteIdentifier("status")} = 'running' AND COALESCE(${quoteIdentifier("firstDispatchedAt")}, ${quoteIdentifier("updatedAt")}) < ?)
-        OR (${quoteIdentifier("status")} IN ('pending', 'running') AND ${quoteIdentifier("createdAt")} < ?)`,
-    [baseCutoffSec, baseCutoffSec, nowSec - SELF_TEST_MAX_LIFETIME_SECONDS],
+    `SELECT ${q("id")}, ${q("ruleId")}, ${q("hostId")}, ${q("message")},
+            ${q("requestMessage")}, ${q("batchId")}, ${q("firstDispatchedAt")},
+            ${q("status")}, ${q("createdAt")}, ${q("updatedAt")}
+     FROM ${q("forward_tests")}
+     WHERE (${q("status")} = 'pending' AND ${q("createdAt")} < ?)
+        OR (${q("status")} = 'running' AND COALESCE(${q("firstDispatchedAt")}, ${q("updatedAt")}) < ?)
+        OR (${q("status")} = 'running' AND ${q("createdAt")} < ?)`,
+    [dispatchCutoffSec, nowSec - baseTimeoutSeconds, lifetimeCutoffSec],
   );
-  if (candidates.length === 0) return [];
 
-  const timeoutById = new Map<number, number>();
+  const timedOut: TimedOutForwardTest[] = [];
   for (const candidate of candidates) {
-    const id = Number(candidate.id);
-    if (!Number.isFinite(id) || id <= 0) continue;
+    const pending = candidate.status === "pending";
     const requestedTimeout = Number(timeoutForTest?.(candidate));
-    const effectiveTimeout = Number.isFinite(requestedTimeout) && requestedTimeout > 0
+    const probeTimeout = Number.isFinite(requestedTimeout)
       ? Math.max(baseTimeoutSeconds, Math.floor(requestedTimeout))
       : baseTimeoutSeconds;
-    // A running test's deadline counts from its first dispatch: lease renewals
-    // (redelivery to a polling Agent) must not postpone the timeout forever.
-    const referenceSec = String(candidate.status) === "running"
-      ? Number(candidate.firstDispatchedAt ?? candidate.updatedAt)
-      : Number(candidate.createdAt);
-    const cutoffSec = Math.floor((nowMs - effectiveTimeout * 1000) / 1000);
-    const lifetimeExceeded = Number(candidate.createdAt) < nowSec - SELF_TEST_MAX_LIFETIME_SECONDS;
-    if (!lifetimeExceeded && (!Number.isFinite(referenceSec) || referenceSec >= cutoffSec)) continue;
-    timeoutById.set(id, effectiveTimeout);
-  }
-  if (timeoutById.size === 0) return [];
-
-  const kind = getDatabaseKind();
-  const messageExpr = kind === "mysql"
-    ? "CONCAT('自测超时：Agent 未在', ?, '秒内上报结果，请检查 Agent 是否在线或已升级到最新版本')"
-    : "('自测超时：Agent 未在' || ? || '秒内上报结果，请检查 Agent 是否在线或已升级到最新版本')";
-  const changedIds: number[] = [];
-  for (const [id, effectiveTimeout] of timeoutById.entries()) {
-    const cutoffSec = Math.floor((nowMs - effectiveTimeout * 1000) / 1000);
-    const info: any = await executeRaw(
-      `UPDATE ${quoteIdentifier("forward_tests")}
-       SET ${quoteIdentifier("status")} = 'timeout',
-           ${quoteIdentifier("message")} = COALESCE(NULLIF(${quoteIdentifier("message")}, ''), ${messageExpr}),
-           ${quoteIdentifier("updatedAt")} = ?
-       WHERE ${quoteIdentifier("id")} = ?
-         AND ((${quoteIdentifier("status")} = 'pending' AND ${quoteIdentifier("createdAt")} < ?)
-           OR (${quoteIdentifier("status")} = 'running' AND COALESCE(${quoteIdentifier("firstDispatchedAt")}, ${quoteIdentifier("updatedAt")}) < ?)
-           OR (${quoteIdentifier("status")} IN ('pending', 'running') AND ${quoteIdentifier("createdAt")} < ?))`,
-      [effectiveTimeout, nowSec, id, cutoffSec, cutoffSec, nowSec - SELF_TEST_MAX_LIFETIME_SECONDS],
+    const timeoutSeconds = pending ? SELF_TEST_DISPATCH_TIMEOUT_SECONDS : probeTimeout;
+    const cutoffSec = nowSec - timeoutSeconds;
+    const firstDispatch = Number(candidate.firstDispatchedAt ?? candidate.updatedAt);
+    const lifetimeExceeded = !pending && Number(candidate.createdAt) < lifetimeCutoffSec;
+    if (!pending && !lifetimeExceeded && firstDispatch >= cutoffSec) continue;
+    const message = pending
+      ? `诊断任务未领取：Agent 未在 ${timeoutSeconds} 秒内领取任务`
+      : lifetimeExceeded && firstDispatch >= cutoffSec
+        ? "诊断任务已达到最长等待时间"
+        : `诊断结果未上报：Agent 领取后未在 ${timeoutSeconds} 秒内返回结果`;
+    // A concurrent claim or report wins. In particular, a pending snapshot
+    // must never time out a task that just received its execution budget.
+    const deadline = pending
+      ? `${q("createdAt")} < ?`
+      : `(COALESCE(${q("firstDispatchedAt")}, ${q("updatedAt")}) < ? OR ${q("createdAt")} < ?)`;
+    const requestMessage = forwardTestRequestMessage(candidate);
+    const info = await executeRaw(
+      `UPDATE ${q("forward_tests")}
+       SET ${q("status")} = 'timeout', ${q("message")} = ?, ${q("updatedAt")} = ?,
+           ${q("requestMessage")} = COALESCE(${q("requestMessage")}, ?)
+       WHERE ${q("id")} = ? AND ${q("status")} = ? AND ${deadline}`,
+      [message, nowSec, requestMessage, candidate.id, candidate.status, cutoffSec, ...(pending ? [] : [lifetimeCutoffSec])],
     );
-    if (rawAffectedRows(info) > 0) changedIds.push(id);
+    if (rawAffectedRows(info) > 0) {
+      // Preserve metadata from older rows that stored the request in message.
+      timedOut.push({
+        id: candidate.id, ruleId: candidate.ruleId, hostId: candidate.hostId,
+        batchId: candidate.batchId, requestMessage,
+        message, timeoutSeconds,
+      });
+    }
   }
-  if (changedIds.length === 0) return [];
-  const placeholders = changedIds.map(() => "?").join(", ");
-  const timedOut = await queryRaw<TimedOutForwardTest>(
-    `SELECT ${quoteIdentifier("id")}, ${quoteIdentifier("ruleId")}, ${quoteIdentifier("hostId")}, ${quoteIdentifier("message")},
-            ${quoteIdentifier("requestMessage")}, ${quoteIdentifier("batchId")}
-     FROM ${quoteIdentifier("forward_tests")}
-     WHERE ${quoteIdentifier("id")} IN (${placeholders})
-       AND ${quoteIdentifier("status")} = 'timeout'
-       AND ${quoteIdentifier("updatedAt")} = ?`,
-    [...changedIds, nowSec],
-  );
-  return timedOut.map((test) => ({
-    ...test,
-    timeoutSeconds: timeoutById.get(Number(test.id)) || baseTimeoutSeconds,
-  }));
+  return timedOut;
 }
