@@ -92,7 +92,7 @@ test("端口转发挂独立入口组时订阅采用真实入口成员，不发�
       await exec("INSERT INTO hosts (id, name, ip, ipv4, userId) VALUES (?,?,?,?,1)", [id, 'entry-' + id, ip, ip]);
     }
     await exec("INSERT INTO proxy_nodes (id, userId, name, protocol, address, port, uuid, transport, tls, isEnabled) VALUES (1,1,'HKT','vless','3.3.3.3',443,'uuid','tcp',1,1)");
-    await exec("INSERT INTO forward_groups (id,name,groupType,groupMode,targetIp,targetPort,userId,isEnabled) VALUES (21,'entry-group','host','entry','3.3.3.3',443,1,1)");
+    await exec("INSERT INTO forward_groups (id,name,groupType,groupMode,domain,targetIp,targetPort,userId,isEnabled) VALUES (21,'entry-group','host','entry','hl.ccuu.net','3.3.3.3',443,1,1)");
     await exec("INSERT INTO forward_groups (id,name,groupType,groupMode,targetIp,targetPort,userId,isEnabled,entryGroupId) VALUES (20,'port-forward','host','port','3.3.3.3',443,1,1,21)");
     await exec("INSERT INTO forward_group_members (id,groupId,memberType,hostId,priority,isEnabled) VALUES (201,21,'host',2,0,1)");
     await exec("INSERT INTO forward_group_members (id,groupId,memberType,hostId,priority,isEnabled) VALUES (202,21,'host',1,10,1)");
@@ -101,24 +101,27 @@ test("端口转发挂独立入口组时订阅采用真实入口成员，不发�
     const before = await subs.buildProxySubscriptionContextForUser(1);
     const node = before.plan.entries.find((entry) => entry.ruleId === 62);
     assert.ok(node, "group template must appear in subscription");
-    assert.equal(node.node.address, "2.2.2.2", "subscription must follow separate entry group");
+    assert.equal(node.node.address, "hl.ccuu.net", "subscription must publish configured entry-group domain, not member IP");
 
     await exec("UPDATE forward_group_members SET priority = 20 WHERE id = 201");
     await exec("UPDATE forward_group_members SET priority = 0 WHERE id = 202");
     const after = await subs.buildProxySubscriptionContextForUser(1);
     const switched = after.plan.entries.find((entry) => entry.ruleId === 62);
-    assert.equal(switched.node.address, "1.1.1.1", "entry group priority changes must change subscription source");
+    assert.equal(switched.node.address, "hl.ccuu.net", "member failover must keep stable entry-group domain");
 
     // Rebinding a port-forward group to a different entry group must invalidate
     // the cached per-user subscription context, even with skipSync.
-    await exec("INSERT INTO forward_groups (id,name,groupType,groupMode,targetIp,targetPort,userId,isEnabled) VALUES (22,'another-entry','host','entry','3.3.3.3',443,1,1)");
+    await exec("INSERT INTO forward_groups (id,name,groupType,groupMode,domain,targetIp,targetPort,userId,isEnabled) VALUES (22,'another-entry','host','entry','new-entry.example.com','3.3.3.3',443,1,1)");
     await exec("INSERT INTO forward_group_members (id,groupId,memberType,hostId,priority,isEnabled) VALUES (221,22,'host',3,0,1)");
     cache.setProxySubContextCached("1:port-entry-group-test", { stale: true }, 3600);
     assert.ok(cache.getProxySubContextCached("1:port-entry-group-test"));
     await groupRepo.updateForwardGroup(20, { entryGroupId: 22 }, { skipSync: true });
     assert.equal(cache.getProxySubContextCached("1:port-entry-group-test"), null, "group config update must clear subscription context");
     const changed = await subs.buildProxySubscriptionContextForUser(1);
-    assert.equal(changed.plan.entries.find((entry) => entry.ruleId === 62).node.address, "3.3.3.3", "subscribed host must change after group rebind");
+    assert.equal(changed.plan.entries.find((entry) => entry.ruleId === 62).node.address, "new-entry.example.com", "rebound group must publish its own domain");
+    await groupRepo.updateForwardGroup(22, { domain: "" }, { skipSync: true });
+    const fallback = await subs.buildProxySubscriptionContextForUser(1);
+    assert.equal(fallback.plan.entries.find((entry) => entry.ruleId === 62).node.address, "3.3.3.3", "no group domain falls back to effective member IP");
 
     console.log("OK");
   `, { name: "proxy-sub-port-entry-group", timeoutMs: 180_000 });
