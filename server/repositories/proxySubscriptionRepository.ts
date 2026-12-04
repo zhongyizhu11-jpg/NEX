@@ -1215,6 +1215,7 @@ async function applyEffectiveEntryHosts(db: Awaited<ReturnType<typeof getDb>>, r
   if (!db || rules.length === 0) return;
   const groupIds = Array.from(new Set(rules.map((rule) => Number(rule.forwardGroupId || 0)).filter((id) => id > 0)));
   const entryByGroup = new Map<number, { hostId: number; tunnelId: number }>();
+  const entryGroupIdByGroup = new Map<number, number>();
   if (groupIds.length > 0) {
     // A port-forward group may reference a separate entry group and have no
     // local members. Resolve its true entry-group members before selecting the
@@ -1222,11 +1223,16 @@ async function applyEffectiveEntryHosts(db: Awaited<ReturnType<typeof getDb>>, r
     const groupRows = await db.select({
       id: forwardGroups.id,
       entryGroupId: forwardGroups.entryGroupId,
+      groupMode: forwardGroups.groupMode,
     }).from(forwardGroups).where(inArray(forwardGroups.id, groupIds));
     const effectiveMemberGroupId = new Map<number, number>();
     for (const group of groupRows) {
       const id = Number(group.id);
-      effectiveMemberGroupId.set(id, Number(group.entryGroupId || 0) || id);
+      const entryGroupId = Number(group.entryGroupId || 0);
+      effectiveMemberGroupId.set(id, entryGroupId || id);
+      if (entryGroupId > 0 && ["port", "chain"].includes(String(group.groupMode || "").toLowerCase())) {
+        entryGroupIdByGroup.set(id, entryGroupId);
+      }
     }
     const memberGroupIds = Array.from(new Set(groupIds.map((id) => effectiveMemberGroupId.get(id) || id)));
     const members = await db
@@ -1256,12 +1262,39 @@ async function applyEffectiveEntryHosts(db: Awaited<ReturnType<typeof getDb>>, r
     ...Array.from(entryByGroup.values()).map((entry) => entry.tunnelId),
   ].filter((id) => id > 0)));
   const entryHostByTunnel = new Map<number, number>();
+  const entryGroupIdByTunnel = new Map<number, number>();
   if (tunnelIds.length > 0) {
     const tunnelRows = await db
-      .select({ id: tunnels.id, entryHostId: tunnels.entryHostId })
+      .select({ id: tunnels.id, entryHostId: tunnels.entryHostId, entryGroupId: tunnels.entryGroupId })
       .from(tunnels)
       .where(inArray(tunnels.id, tunnelIds));
-    for (const row of tunnelRows as any[]) entryHostByTunnel.set(Number(row.id), Number(row.entryHostId || 0));
+    for (const row of tunnelRows as any[]) {
+      entryHostByTunnel.set(Number(row.id), Number(row.entryHostId || 0));
+      const entryGroupId = Number(row.entryGroupId || 0);
+      if (entryGroupId > 0) entryGroupIdByTunnel.set(Number(row.id), entryGroupId);
+    }
+  }
+  // A shared entry-group domain is the stable public endpoint. A single
+  // member IP is only a fallback when no enabled entry group has a domain.
+  // Resolve both port-forward group references and tunnel entry groups.
+  const entryGroupIds = Array.from(new Set([
+    ...entryGroupIdByGroup.values(),
+    ...entryGroupIdByTunnel.values(),
+  ]));
+  const domainByEntryGroup = new Map<number, string>();
+  if (entryGroupIds.length > 0) {
+    const domainRows = await db.select({
+      id: forwardGroups.id,
+      groupMode: forwardGroups.groupMode,
+      isEnabled: forwardGroups.isEnabled,
+      domain: forwardGroups.domain,
+    }).from(forwardGroups).where(inArray(forwardGroups.id, entryGroupIds));
+    for (const row of domainRows) {
+      const domain = String(row.domain || "").trim().replace(/\\.$/, "");
+      if (String(row.groupMode || "").toLowerCase() === "entry" && row.isEnabled && domain) {
+        domainByEntryGroup.set(Number(row.id), domain);
+      }
+    }
   }
   for (const rule of rules) {
     const groupEntry = entryByGroup.get(Number(rule.forwardGroupId || 0));
@@ -1272,6 +1305,9 @@ async function applyEffectiveEntryHosts(db: Awaited<ReturnType<typeof getDb>>, r
       effective = entryHostByTunnel.get(Number(rule.tunnelId)) || 0;
     }
     if (effective > 0) rule.hostId = effective;
+    const entryGroupId = entryGroupIdByGroup.get(Number(rule.forwardGroupId || 0))
+      || entryGroupIdByTunnel.get(groupEntry?.tunnelId || Number(rule.tunnelId || 0));
+    if (entryGroupId) rule.entryGroupDomain = domainByEntryGroup.get(entryGroupId) || "";
   }
 }
 
