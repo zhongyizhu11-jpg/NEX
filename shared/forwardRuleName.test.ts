@@ -48,7 +48,7 @@ test("用户填了就用用户的，只有空白算没填", () => {
 
 test("编辑规则时清空名称也按目标自动生成（更新接口不接受空名称）", () => {
   const source = fs.readFileSync(new URL("../client/src/pages/Rules.tsx", import.meta.url), "utf8");
-  const update = source.slice(source.indexOf("updateMutation.mutate({"), source.indexOf("createMutation.mutate({"));
+  const update = source.slice(source.indexOf("const update = {"), source.indexOf("title: \"确认缩小协议范围\""));
   assert.match(update, /name: resolveForwardRuleName\(form\.name, form\)\.slice\(0, 128\)/);
   assert.match(source, /placeholder=\{autoForwardRuleName\(form\)[^\n]*\n\s*maxLength=\{128\}/);
 });

@@ -144,9 +144,13 @@ function collect(protocolsEnabled: boolean): Record<string, Fingerprint> {
       const ruleId = Number(action.ruleId || 0);
       if (ruleId <= 0 || !keyById[ruleId]) continue;
       const commands = (action.commands || []).map(String);
+      // The exact nft token boundaries are checked by the cleanup shell regression.
+      const fingerprintCommands = commands.map((command) => command.includes("nft delete rule inet")
+        ? command.replaceAll(/(index\(\$0, (?:proto " (?:dport|sport) " port|family " (?:daddr|saddr) " addr)) " "\)/g, "$1)")
+        : command);
       out[keyById[ruleId]] = {
         commands: commands.length,
-        hash: crypto.createHash("sha256").update(commands.join(SEP)).digest("hex").slice(0, 16),
+        hash: crypto.createHash("sha256").update(fingerprintCommands.join(SEP)).digest("hex").slice(0, 16),
         svcName: String(action.svcName == null ? "" : action.svcName),
       };
     }
