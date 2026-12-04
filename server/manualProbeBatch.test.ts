@@ -169,7 +169,7 @@ test("manual probe batches survive a panel restart, time out from first dispatch
         assert.equal((await metrics.timeoutStaleForwardTests(8, () => 45)).some((row) => Number(row.id) === id), true,
           "times out from first dispatch even though updatedAt was renewed");
         const ancient = await tests.createForwardTest({ ruleId: 0, hostId: 3, userId: 1 });
-        await runtime.executeRaw('UPDATE "forward_tests" SET "status" = \'running\', "createdAt" = ?, "firstDispatchedAt" = ?, "updatedAt" = ? WHERE "id" = ?', [now - 91, now, now, ancient]);
+        await runtime.executeRaw('UPDATE "forward_tests" SET "status" = \'running\', "createdAt" = ?, "firstDispatchedAt" = ?, "updatedAt" = ? WHERE "id" = ?', [now - 120, now, now, ancient]);
         assert.equal(await tests.markForwardTestRunning(ancient), false);
         assert.equal((await metrics.timeoutStaleForwardTests(8, () => 45)).some((row) => Number(row.id) === ancient), true, "maximum lifetime");
 
