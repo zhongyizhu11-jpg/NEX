@@ -79,15 +79,16 @@ test("入口组域名优先于成员 IP，规则专属域名优先于入口组",
     rules: [
       rule({ id: 11, hostId: 1, entryGroupDomain: "hl.ccuu.net", sourcePort: 22951 }),
       rule({ id: 12, hostId: 2, entryGroupDomain: "hl.ccuu.net", sourcePort: 22952 }),
-      rule({ id: 13, hostId: 1, entryGroupDomain: "hl.ccuu.net", entryDomainEnabled: true, entryDomain: "specific.example.com", entryDomainValue: "1.2.3.4", sourcePort: 22953 }),
+      rule({ id: 13, hostId: 1, entryGroupDomain: "hl.ccuu.net", entryDomainEnabled: true, entryDomain: "r13.example.com", entryDomainValue: "1.2.3.4", sourcePort: 22953 }),
       rule({ id: 14, hostId: 1, entryGroupDomain: "", sourcePort: 22954 }),
     ],
+    ruleEntryDomainSuffix: "example.com",
     templates: [HKT_TEMPLATE],
     hosts: HOSTS,
   });
   assert.equal(plan.entries.find((entry) => entry.ruleId === 11)?.node.address, "hl.ccuu.net");
   assert.equal(plan.entries.find((entry) => entry.ruleId === 12)?.node.address, "hl.ccuu.net");
-  assert.equal(plan.entries.find((entry) => entry.ruleId === 13)?.node.address, "specific.example.com");
+  assert.equal(plan.entries.find((entry) => entry.ruleId === 13)?.node.address, "r13.example.com");
   assert.equal(plan.entries.find((entry) => entry.ruleId === 14)?.node.address, "1.2.3.4");
 });
 
