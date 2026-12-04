@@ -792,7 +792,7 @@ export function LinkTestProbeView({
     : [segments];
   const getSegmentState = (segment: ProbeSegment) => {
     const testing = effectiveTesting && (isTesting || segment.pending);
-    const noResult = !testing && /未返回探测结果/.test(String(segment.message || ""));
+    const noResult = !testing && /未返回探测结果|诊断任务未领取|诊断结果未上报|诊断任务已达到最长等待时间|Agent 未在.*上报结果/.test(String(segment.message || ""));
     const idle = !testing && (!!segment.idle || noResult);
     const ok = testing || segment.success;
     const timedOut = !testing && !idle && !ok && /(?:超时|timeout)/i.test(String(segment.message || ""));
