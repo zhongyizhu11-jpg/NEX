@@ -122,6 +122,8 @@ export type ProxySubscriptionRuleRow = {
   entryDomainEnabled?: unknown;
   entryDomain?: unknown;
   entryDomainValue?: unknown;
+  /** 关联的已启用入口组域名（共享 DDNS）；没有时回退入口主机地址。 */
+  entryGroupDomain?: unknown;
   /**
    * 转发组 / 转发链 / 线路组由面板拆出来的内部规则：forwardGroupRuleId 指向用户建的
    * 那条主规则，routeParentRuleId 指向线路组的父规则。调用方没查这几列时不做判断。
@@ -701,7 +703,10 @@ export function buildProxySubscriptionPlan(input: BuildProxySubscriptionPlanInpu
       客户端手里的地址都不用变。没发布成功过（功能没开、规则上关了开关、服务商报错）
       照旧用入口地址。
     */
-    const address = ruleEntryDomain(rule) || preferredEntryAddress(host);
+    // A published rule-specific domain has highest priority. Otherwise an
+    // entry-group DDNS hostname must remain stable across member failover;
+    // only fall back to the selected entry host when no group domain exists.
+    const address = ruleEntryDomain(rule) || text(rule.entryGroupDomain) || preferredEntryAddress(host);
     const port = toPort(rule.sourcePort);
     if (!address || !port) {
       skip("no-entry-address");
