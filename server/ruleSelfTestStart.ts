@@ -10,6 +10,8 @@ import { exitTargetStatesForRule, ruleActiveExit } from "./exitTargetHealth";
 import { liveBalanceForRule } from "./balanceLive";
 import { isLatestRuleProbeTimeout } from "./repositories/metricsRepository";
 import * as hopRepo from "./repositories/tunnelRepository";
+import { isForwardXWireGuardV2 } from "./forwardXWireGuard";
+import { selectTunnelDialAddress, selectTunnelHopDialAddress } from "./tunnelAddressSelection";
 import { dbBool } from "./repositories/repositoryUtils";
 import { isForwardXTunnel, tunnelFxpMemberHostIds, tunnelFxpRuntimeIssues, tunnelFxpRuntimeIssueSummary } from "./tunnelFxpRuntime";
 
@@ -164,33 +166,51 @@ export async function startRuleSelfTest(rule: Awaited<ReturnType<typeof db.getFo
     if (!targetIp) throw new Error("目标地址不可用，请检查规则目标地址");
     let entryExitTestId = 0;
     let viaEntryHostId = Number(tunnel.entryHostId || 0);
-    if (viaActiveExit) {
-      const live = liveBalanceForRule(Number(runtimeRule.id));
-      if (live && Number(live.entryHostId) > 0) viaEntryHostId = Number(live.entryHostId);
-      const liveExit = live?.exits.find((exit) => exit.hostId === testExitHostId);
-      const hops = await hopRepo.getTunnelHops(Number(tunnel.id)).catch(() => []) as unknown[];
-      // 多跳（出口在中转后面）：入口连不到出口机，没法直接测这一段
-      // 面板的链路探测里这台出口那一段还新鲜就用它（和卡片一个口径），没有就让入口现测一次（入口报的握手延迟只兜底）
-      if (!tunnelExitLatency(Number(tunnel.id), testExitHostId) && liveExit?.host && liveExit.port > 0 && viaEntryHostId > 0 && hops.length < 3) {
-        const [entryHost, exitHost] = await Promise.all([db.getHostById(viaEntryHostId), db.getHostById(testExitHostId)]);
-        entryExitTestId = Number(await db.createForwardTest({
-          ruleId: 0,
-          hostId: viaEntryHostId,
-          userId: rule.userId,
-          status: "pending",
-          listenOk: false,
-          targetReachable: false,
-          forwardOk: false,
-          message: JSON.stringify({
-            kind: "line-segment",
-            targetIp: liveExit.host,
-            targetPort: liveExit.port,
-            method: "tcp",
-            hopLabel: `${(entryHost as { name?: unknown } | undefined)?.name || `主机 #${viaEntryHostId}`} → ${(exitHost as { name?: unknown } | undefined)?.name || `主机 #${testExitHostId}`}`,
-          }),
-        }) || 0);
-        if (entryExitTestId > 0) pushAgentRefresh(viaEntryHostId, "forward-selftest-entry-exit", { urgent: true });
+    const live = viaActiveExit ? liveBalanceForRule(Number(runtimeRule.id)) : null;
+    if (live && Number(live.entryHostId) > 0) viaEntryHostId = Number(live.entryHostId);
+    const liveExit = live?.exits.find((exit) => exit.hostId === testExitHostId);
+    const [entryHostIds, hops] = await Promise.all([
+      hopRepo.getTunnelEntryHostIds(tunnel, { enabledOnly: true, entryHost: "fallback" }),
+      hopRepo.getTunnelHops(Number(tunnel.id)),
+    ]);
+    const enqueueEntryExit = async (entryHostId: number, address: string, port: number) => {
+      const testId = Number(await db.createForwardTest({
+        ruleId: 0,
+        hostId: entryHostId,
+        userId: rule.userId,
+        status: "pending",
+        listenOk: false,
+        targetReachable: false,
+        forwardOk: false,
+        message: JSON.stringify({ kind: "line-segment", targetIp: address, targetPort: port, method: "tcp" }),
+      }) || 0);
+      if (testId > 0) pushAgentRefresh(entryHostId, "forward-selftest-entry-exit", { urgent: true });
+      return testId;
+    };
+    let entryExitTests: { entryHostId: number; testId: number }[] = [];
+    // 两跳多入口从每个成员现测同一个出口。多跳和 WireGuard 沿用各自的隧道探测。
+    if (entryHostIds.length > 1 && hops.length < 3 && !isForwardXWireGuardV2(tunnel)) {
+      const [exitHost, extraExits] = await Promise.all([
+        db.getHostById(testExitHostId),
+        viaActiveExit ? hopRepo.getTunnelExitNodes(Number(tunnel.id)) : Promise.resolve([]),
+      ]);
+      const endpoint = extraExits.find((exit: { hostId: unknown; listenPort?: unknown; connectHost?: unknown }) => Number(exit.hostId) === testExitHostId);
+      const address = viaActiveExit
+        ? liveExit?.host || (endpoint ? selectTunnelHopDialAddress(endpoint, exitHost, tunnel) : "")
+        : selectTunnelDialAddress(tunnel, exitHost);
+      const port = viaActiveExit
+        ? Number(liveExit?.port || endpoint?.listenPort || 0)
+        : Number(tunnel.listenPort || hops.at(-1)?.listenPort || 0);
+      if (address && port > 0) {
+        entryExitTests = await Promise.all(entryHostIds.map(async (entryHostId) => ({
+          entryHostId,
+          testId: await enqueueEntryExit(entryHostId, address, port),
+        })));
       }
+    }
+    if (entryExitTests.length === 0 && viaActiveExit && !tunnelExitLatency(Number(tunnel.id), testExitHostId)
+        && liveExit?.host && liveExit.port > 0 && viaEntryHostId > 0 && hops.length < 3) {
+      entryExitTestId = await enqueueEntryExit(viaEntryHostId, liveExit.host, liveExit.port);
     }
     const tunnelLatencyBaseline = viaActiveExit ? null : await db.getLatestTunnelLatency(Number(tunnel.id));
     // Probe only: a measurement must not invalidate a healthy runtime and
@@ -205,6 +225,7 @@ export async function startRuleSelfTest(rule: Awaited<ReturnType<typeof db.getFo
       entryHostId: viaActiveExit ? viaEntryHostId : tunnel.entryHostId,
       exitHostId: testExitHostId,
       ...(viaActiveExit ? { primaryExitHostId, viaActiveExit: true, ...(entryExitTestId > 0 ? { entryExitTestId } : {}) } : {}),
+      ...(entryExitTests.length > 0 ? { entryExitTests } : {}),
       targetIp,
       targetPort: runtimeRule.targetPort,
       method: linkProbeMethodForRule(runtimeRule),

@@ -792,7 +792,8 @@ export function LinkTestProbeView({
     : [segments];
   const getSegmentState = (segment: ProbeSegment) => {
     const testing = effectiveTesting && (isTesting || segment.pending);
-    const idle = !testing && !!segment.idle;
+    const noResult = !testing && /未返回探测结果/.test(String(segment.message || ""));
+    const idle = !testing && (!!segment.idle || noResult);
     const ok = testing || segment.success;
     const timedOut = !testing && !idle && !ok && /(?:超时|timeout)/i.test(String(segment.message || ""));
     const label = testing

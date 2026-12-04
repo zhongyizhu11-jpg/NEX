@@ -4,6 +4,13 @@ NEX 面板每个版本的主要变化，新的在上面。括号里是同一版�
 
 完整的发布文件见 [GitHub Releases](https://github.com/zhongyizhu11-jpg/NEX/releases)，升级方法见[升级和备份](https://zhongyizhu11-jpg.github.io/NEX/guide/upgrade-backup)。
 
+## 2.3.563（Agent 2.2.277、FXP 2.2.153）
+
+- 修复 nftables 清理时误删端口前缀相同的其他规则。
+- Shadowsocks 经 TCP-only 规则发布时关闭 UDP 标记。编辑规则缩小协议范围时，提示订阅兼容性并等待保存完成。
+- NAT 诊断核对落地地址和端口，支持端口范围和映射，并说明检查范围。
+- 改善多入口隧道规则的延迟测试，分别展示入口结果。
+
 ## 2.3.561（Agent 2.2.276、FXP 2.2.153）
 
 **撤回 2.3.560 的 FXP 连接池改动**（用户：「感觉没什么用」）：FXP 2.2.153 和 2.2.151 行为一样——空闲 5 分钟后预热连接照旧清空、不再补，闲置上限回到 25 秒，入口普通连接这条路不再记 pool_hit / pool_miss。版本号往前走（不回到 2.2.151），已经升到 2.2.152 的机器才会提示升级；升级 Agent 后生效。

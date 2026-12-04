@@ -187,6 +187,30 @@ test("native backend transitions clean only the opposite backend", () => {
   assert.doesNotMatch(iptablesCleanup, /nft list table inet forwardx/);
 });
 
+test("nft cleanup does not remove DNAT rules with a longer port sharing the prefix", () => {
+  const [cleanupTcp, cleanupUdp] = buildNftCleanupCmds({ id: 62, sourcePort: 1367, protocol: "both" });
+  const script = `
+nft() {
+  case "$*" in
+    "-a list chain "*)
+      printf '%s\n' \
+        'tcp dport 1367 dnat ip to 192.0.2.20:44367 # handle 10' \
+        'tcp dport 13678 dnat ip to 192.0.2.20:44367 # handle 11' \
+        'udp dport 1367 dnat ip to 192.0.2.20:44367 # handle 12' \
+        'udp dport 13678 dnat ip to 192.0.2.20:44367 # handle 13' \
+        'tcp dport 1367-1370 dnat ip to 192.0.2.20 # handle 14'
+      ;;
+    "delete rule "*) printf '%s\n' "\${!#}" ;;
+  esac
+}
+${cleanupTcp}
+${cleanupUdp}
+`;
+  const result = spawnSync("bash", ["-c", script], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.stdout.trim().split("\n"), ["10", "12"]);
+});
+
 test("nft cleanup without a rule id avoids synthetic chains", () => {
   const commands = buildNftCleanupCmds({
     id: 0,

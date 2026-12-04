@@ -20,6 +20,7 @@ export type ViaExitSegment = {
   isTimeout: boolean;
   recordedAt: number;
   source: "panel" | "live" | "tcping";
+  probeStatus?: "timeout";
 };
 
 /** 链路定时探测里「入口到这台出口」那一段（面板探的，新鲜的才有）。 */
@@ -41,13 +42,13 @@ export function liveEntryExitSegment(live: LiveRuleReport | null | undefined, ex
 
 /** 入口现测的那一次（line-segment 那一行）→ 这一段。还没回来是 null。 */
 export function tcpingEntryExitSegment(
-  row: { status?: unknown; latencyMs?: unknown; updatedAt?: unknown } | null | undefined,
+  row: { status?: unknown; latencyMs?: unknown; updatedAt?: unknown; message?: unknown } | null | undefined,
   entryHostId: number,
   exitHostId: number,
   nowMs = Date.now(),
 ): ViaExitSegment | null {
   const status = String(row?.status || "");
-  if (!row || status === "pending" || status === "running") return null;
+  if (!row || (status !== "success" && status !== "failed")) return null;
   const at = row.updatedAt ? new Date(row.updatedAt as string | number | Date).getTime() : nowMs;
   const latency = Number(row.latencyMs);
   const ok = status === "success" && Number.isFinite(latency) && latency > 0;
@@ -58,6 +59,7 @@ export function tcpingEntryExitSegment(
     isTimeout: !ok,
     recordedAt: Number.isFinite(at) && at > 0 ? at : nowMs,
     source: "tcping",
+    ...(!ok && /超时|timed? out|timeout|deadline exceeded/i.test(String(row.message || "")) ? { probeStatus: "timeout" as const } : {}),
   };
 }
 
@@ -74,9 +76,9 @@ export function viaExitSegmentDetail(segment: ViaExitSegment | null, input: { en
     method: "tcp",
     pending: false,
   };
-  if (!segment) return { ...base, success: false, latencyMs: null, message: `入口到 ${input.exitName} 这一段没测到（入口没报、现测也没回来）` };
+  if (!segment) return { ...base, success: false, latencyMs: null, message: `入口到 ${input.exitName} 未返回探测结果` };
   if (segment.isTimeout || segment.latencyMs == null) {
-    return { ...base, success: false, latencyMs: null, message: segment.source === "live" ? `入口连不上 ${input.exitName}` : `入口到 ${input.exitName} 测不通` };
+    return { ...base, success: false, latencyMs: null, message: segment.source === "live" ? `入口连不上 ${input.exitName}` : segment.probeStatus === "timeout" ? `入口到 ${input.exitName} 探测超时` : `入口到 ${input.exitName} 测不通` };
   }
   return { ...base, success: true, latencyMs: segment.latencyMs, message: segment.source === "live" ? "入口实时探测" : segment.source === "panel" ? "链路探测" : null };
 }
@@ -91,7 +93,7 @@ export async function waitViaExitSegment(input: {
   loadLive: (ruleId: number) => LiveRuleReport | null;
   /** 链路定时探测里这台出口那条分支（ruleLatencyView.tunnelExitLatency）；不传当没有 */
   loadPanel?: () => { ms: number; at: number } | null;
-  loadTest: (testId: number) => Promise<{ status?: unknown; latencyMs?: unknown; updatedAt?: unknown } | null | undefined>;
+  loadTest: (testId: number) => Promise<{ status?: unknown; latencyMs?: unknown; updatedAt?: unknown; message?: unknown } | null | undefined>;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
 }): Promise<ViaExitSegment | null> {
@@ -104,9 +106,32 @@ export async function waitViaExitSegment(input: {
     if (panel) return panel;
     const testId = Number(input.entryExitTestId || 0);
     if (!(testId > 0)) return liveFallback();
-    const measured = tcpingEntryExitSegment(await input.loadTest(testId).catch(() => null), input.entryHostId, input.exitHostId, now());
+    const row = await input.loadTest(testId).catch(() => null);
+    // The panel expires the task when no Agent report arrived.
+    if (row?.status === "timeout") return liveFallback();
+    const measured = tcpingEntryExitSegment(row, input.entryHostId, input.exitHostId, now());
     if (measured) return measured;
     if (now() >= deadline) return liveFallback();
     await sleep(500);
   }
+}
+
+
+export function waitViaExitEntries(input: {
+  ruleId: number;
+  exitHostId: number;
+  tests: readonly { entryHostId: number; testId: number }[];
+  waitMs: number;
+  loadTest: Parameters<typeof waitViaExitSegment>[0]["loadTest"];
+}) {
+  const { tests, ...options } = input;
+  return Promise.all(tests.map(async ({ entryHostId, testId }) => ({
+    entryHostId,
+    segment: await waitViaExitSegment({
+      ...options,
+      entryHostId,
+      entryExitTestId: testId,
+      loadLive: () => null,
+    }),
+  })));
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useConfirmDialog, useConfirmDialogCloseBlock } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -59,7 +59,7 @@ const FORM_DIRTY_SETTLE_MS = 1200;
  *   - 其余直接关。
  *
  * 问的那一下用的是全局那个确认框，它关掉时的「点外面」事件会落到这个弹窗上（ForwardGroups 之前踩过），
- * 所以确认框开着、以及它关掉之后的 300ms 内，这里对 onOpenChange(false) 不响应。
+ * 所以确认框开着、以及它的关闭过渡期间，这里对 onOpenChange(false) 不响应。
  */
 export function useDialogCloseGuard({ open, onOpenChange, dirty = false, pending = false }: {
   open: boolean;
@@ -68,18 +68,14 @@ export function useDialogCloseGuard({ open, onOpenChange, dirty = false, pending
   pending?: boolean;
 }) {
   const confirmDialog = useConfirmDialog();
+  const blocksBackgroundClose = useConfirmDialogCloseBlock();
   const askingRef = useRef(false);
-  const releaseTimerRef = useRef<number | null>(null);
-  const stateRef = useRef({ dirty, pending, onOpenChange });
-  stateRef.current = { dirty, pending, onOpenChange };
-
-  useEffect(() => () => {
-    if (releaseTimerRef.current !== null) window.clearTimeout(releaseTimerRef.current);
-  }, []);
+  const stateRef = useRef({ open, dirty, pending, onOpenChange });
+  stateRef.current = { open, dirty, pending, onOpenChange };
 
   const requestClose = useCallback(() => {
-    const { dirty: isDirty, pending: isPending, onOpenChange: setOpen } = stateRef.current;
-    if (isPending || askingRef.current) return;
+    const { open: isOpen, dirty: isDirty, pending: isPending, onOpenChange: setOpen } = stateRef.current;
+    if (!isOpen || isPending || askingRef.current || blocksBackgroundClose()) return;
     if (!isDirty) {
       setOpen(false);
       return;
@@ -92,14 +88,11 @@ export function useDialogCloseGuard({ open, onOpenChange, dirty = false, pending
       cancelText: "继续编辑",
       tone: "destructive",
     }).then((discard) => {
-      if (releaseTimerRef.current !== null) window.clearTimeout(releaseTimerRef.current);
-      releaseTimerRef.current = window.setTimeout(() => {
-        askingRef.current = false;
-        releaseTimerRef.current = null;
-      }, 300);
-      if (discard) stateRef.current.onOpenChange(false);
+      askingRef.current = false;
+      const current = stateRef.current;
+      if (discard && current.open && !current.pending) current.onOpenChange(false);
     });
-  }, [confirmDialog]);
+  }, [blocksBackgroundClose, confirmDialog]);
 
   const handleOpenChange = useCallback((next: boolean) => {
     if (next) {

@@ -26,6 +26,9 @@ export type DiagnosticsAgentCheck = {
   protocol?: "tcp" | "udp" | "both" | "any";
   /** dns / dial 的目标。 */
   host?: string;
+  /** nat：所需的实际 DNAT 目的地址和对应的目的端口。 */
+  targetIp?: string;
+  targetPort?: number;
   /** loopback：顺带从本机连一下自己的公网 IP。 */
   publicIp?: string;
   /** process：realm / socat / gost / nginx / fxp / tunnel。 */

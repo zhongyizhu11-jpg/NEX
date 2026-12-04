@@ -46,6 +46,8 @@ type diagnosticsCheck struct {
 	Host        string `json:"host,omitempty"`
 	PublicIP    string `json:"publicIp,omitempty"`
 	ForwardType string `json:"forwardType,omitempty"`
+	TargetIP    string `json:"targetIp,omitempty"`
+	TargetPort  int    `json:"targetPort,omitempty"`
 	TunnelID    int    `json:"tunnelId,omitempty"`
 }
 
@@ -465,27 +467,69 @@ func matchingLines(text string, pattern *regexp.Regexp, limit int) []string {
 	return out
 }
 
-// diagnosticsNATRulesForPort 只把真正的 DNAT 当成转发规则，不能把
-// 同端口的计数、filter 或防火墙放行误判成可用 NAT。
-// 普通 TCP+UDP 转发必须在两条协议链上都有 DNAT。
-func diagnosticsNATRulesForPort(text string, port int, nft bool) map[string][]string {
+var diagnosticsNATPortSpec = regexp.MustCompile(`(?:^|\s)(?:--dports?|dport)\s+(\{[^}]+\}|[0-9,:-]+)(?:\s|$)`)
+var diagnosticsNftDNAT = regexp.MustCompile(`(?:^|\s)dnat\s+(?:(?:ip|ip6)\s+)?to\s+([^\s]+)(?:\s+:\s+(?:tcp|udp)\s+dport\s+map\s+@([a-zA-Z0-9_]+))?`)
+var diagnosticsIptablesDNAT = regexp.MustCompile(` -j DNAT\s+--to-destination\s+([^\s]+)`)
+
+// diagnosticsNATTargetMatches checks the effective target for this source port.
+func diagnosticsNATTargetMatches(ruleset string, target []string, check diagnosticsCheck, nft bool) bool {
+	expected := net.ParseIP(strings.Trim(check.TargetIP, "[]"))
+	if expected == nil {
+		return true
+	}
+	address, port, err := net.SplitHostPort(target[1])
+	if err != nil {
+		address = target[1]
+		port = strconv.Itoa(check.Port)
+	}
+	if !expected.Equal(net.ParseIP(strings.Trim(address, "[]"))) {
+		return false
+	}
+	if check.TargetPort <= 0 {
+		return true
+	}
+	if nft && len(target) > 2 && target[2] != "" {
+		mapPattern := regexp.MustCompile(`(?s)\bmap\s+` + regexp.QuoteMeta(target[2]) + `\s*\{[^}]*\belements\s*=\s*\{([^}]*)\}`)
+		entryPattern := regexp.MustCompile(`(?:^|,)\s*` + strconv.Itoa(check.Port) + `\s*:\s*` + strconv.Itoa(check.TargetPort) + `\s*(?:,|$)`)
+		match := mapPattern.FindStringSubmatch(ruleset)
+		return match != nil && entryPattern.MatchString(match[1])
+	}
+	if !nft {
+		// iptables shifted ranges are encoded as targetStart-targetEnd/sourceStart.
+		if span, base, ok := strings.Cut(port, "/"); ok {
+			start, _, _ := strings.Cut(span, "-")
+			first, err1 := strconv.Atoi(start)
+			source, err2 := strconv.Atoi(base)
+			return err1 == nil && err2 == nil && first+check.Port-source == check.TargetPort && portInSpec(span, check.TargetPort)
+		}
+	}
+	return port == strconv.Itoa(check.TargetPort)
+}
+
+func diagnosticsNATRulesForPort(text string, check diagnosticsCheck, nft bool) map[string][]string {
 	found := map[string][]string{"tcp": {}, "udp": {}}
-	pattern := diagnosticsDportPattern(port)
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
-		if !pattern.MatchString(line) {
+		if !nft && !strings.HasPrefix(line, "-A PREROUTING ") {
 			continue
 		}
-		if nft {
-			if !strings.Contains(line, " dnat ") {
-				continue
-			}
-		} else if !strings.HasPrefix(line, "-A PREROUTING ") || !strings.Contains(line, " -j DNAT ") {
+		targetPattern := diagnosticsNftDNAT
+		if !nft {
+			targetPattern = diagnosticsIptablesDNAT
+		}
+		target := targetPattern.FindStringSubmatch(line)
+		if target == nil {
+			continue
+		}
+		selector, _, _ := strings.Cut(line, target[0])
+		port := diagnosticsNATPortSpec.FindStringSubmatch(selector)
+		if port == nil || !portInSpec(strings.Trim(port[1], "{}"), check.Port) ||
+			!diagnosticsNATTargetMatches(text, target, check, nft) {
 			continue
 		}
 		for _, proto := range []string{"tcp", "udp"} {
-			if (nft && strings.Contains(line, proto+" dport ")) ||
-				(!nft && strings.Contains(line, "-p "+proto+" ")) {
+			if (nft && strings.Contains(selector, proto+" dport ")) ||
+				(!nft && strings.Contains(selector, "-p "+proto+" ")) {
 				found[proto] = append(found[proto], line)
 			}
 		}
@@ -504,16 +548,20 @@ func diagnosticsCheckNAT(ctx context.Context, env diagnosticsEnv, check diagnost
 			found[proto] = append(found[proto], rules[proto]...)
 		}
 	}
-	if env.hasCommand("nft") {
+	if check.ForwardType != "iptables" && env.hasCommand("nft") {
 		if out, err := env.run(ctx, "nft", "list", "ruleset"); err == nil {
 			ran = true
-			appendRules(diagnosticsNATRulesForPort(out, check.Port, true))
+			appendRules(diagnosticsNATRulesForPort(out, check, true))
 		}
 	}
-	if env.hasCommand("iptables-save") {
-		if out, err := env.run(ctx, "iptables-save", "-t", "nat"); err == nil {
+	iptablesSave := "iptables-save"
+	if ip := net.ParseIP(strings.Trim(check.TargetIP, "[]")); ip != nil && ip.To4() == nil {
+		iptablesSave = "ip6tables-save"
+	}
+	if check.ForwardType != "nftables" && env.hasCommand(iptablesSave) {
+		if out, err := env.run(ctx, iptablesSave, "-t", "nat"); err == nil {
 			ran = true
-			appendRules(diagnosticsNATRulesForPort(out, check.Port, false))
+			appendRules(diagnosticsNATRulesForPort(out, check, false))
 		}
 	}
 	if !ran {
@@ -538,11 +586,19 @@ func diagnosticsCheckNAT(ctx context.Context, env diagnosticsEnv, check diagnost
 	if len(missing) > 0 {
 		return diagnosticsCheckResult{
 			Status:  "fail",
-			Summary: fmt.Sprintf("端口 %d 缺少 %s 的 DNAT 转发规则", check.Port, strings.Join(missing, "+")),
+			Summary: fmt.Sprintf("端口 %d 缺少匹配目标的 %s DNAT 规则", check.Port, strings.Join(missing, "+")),
 			Detail:  strings.Join(lines, "\n"),
 		}
 	}
-	return diagnosticsCheckResult{Status: "pass", Summary: fmt.Sprintf("找到 %d 条端口 %d 的 DNAT 规则（%s）", len(lines), check.Port, strings.Join(required, "+")), Detail: strings.Join(lines, "\n")}
+	detail := strings.Join(lines, "\n")
+	if net.ParseIP(strings.Trim(check.TargetIP, "[]")) == nil {
+		detail += "\n未核对 DNAT 目的地址和端口。"
+	}
+	return diagnosticsCheckResult{
+		Status:  "pass",
+		Summary: fmt.Sprintf("找到 %d 条端口 %d 的 DNAT 规则（%s）", len(lines), check.Port, strings.Join(required, "+")),
+		Detail:  detail + "\n未验证回程或公网端到端连通性。",
+	}
 }
 
 // portInSpec 判断「443」「8000:9000」「8000-9000」「80,443」这类写法是否包含 port。
