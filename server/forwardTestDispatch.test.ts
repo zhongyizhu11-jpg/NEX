@@ -98,8 +98,20 @@ test("forward self-test leases recover lost deliveries and give claimed work a f
           9, 20, 20, 1, "running", now, now,
         ],
       );
+      await exec('UPDATE "forward_tests" SET "createdAt" = ? WHERE "id" IN (8, 9)', [now - 61]);
+      assert.deepEqual(await metrics.timeoutStaleForwardTests(20), [], "idle polling can still pick up work after 60 seconds");
+      assert.equal(await tests.markForwardTestRunning(8), true);
+      assert.equal(await tests.completeForwardTestIfActive(8, { status: "success", latencyMs: 7 }), true);
       const latestActive = await tests.getLatestForwardTest(20);
-      assert.equal(Number(latestActive?.id), 9, "active rows with equal timestamps must prefer the larger id");
+      assert.equal(Number(latestActive?.id), 9);
+      const missed = await tests.createForwardTest({ ruleId: 0, hostId: 21, userId: 1 });
+      await exec('UPDATE "forward_tests" SET "createdAt" = ? WHERE "id" = ?', [now - 72, missed]);
+      assert.deepEqual(await tests.getPendingForwardTestsByHost(21), []);
+      assert.equal(await tests.markForwardTestRunning(missed), false);
+      const [dispatchTimeout] = await metrics.timeoutStaleForwardTests(20);
+      assert.equal(Number(dispatchTimeout.id), Number(missed));
+      assert.match(dispatchTimeout.message, /未领取/);
+      assert.match((await tests.getForwardTestById(4)).message, /未上报/);
     } finally {
     }
   `, { name: "selftest-dispatch" });
