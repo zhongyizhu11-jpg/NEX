@@ -35,7 +35,10 @@ const base = {
 
 test("use_udp 跟着规则协议走，不是写死的", () => {
   assert.match(buildRealmConfigToml({ ...base, protocol: "tcp" }), /use_udp = false/);
-  assert.match(buildRealmConfigToml({ ...base, protocol: "udp" }), /use_udp = true/);
+  const udpOnly = buildRealmConfigToml({ ...base, protocol: "udp" });
+  assert.match(udpOnly, /use_udp = true/);
+  assert.match(udpOnly, /no_tcp = true/);
+  assert.doesNotMatch(buildRealmConfigToml({ ...base, protocol: "both" }), /no_tcp = true/);
   assert.match(
     buildRealmConfigToml({ ...base, protocol: "both" }),
     /use_udp = true/,
