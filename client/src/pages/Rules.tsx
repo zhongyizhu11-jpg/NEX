@@ -877,7 +877,13 @@ function deriveRuleView({
   const extraEntries = Math.max(0, entryAddresses.length - 1);
   const entriesExpanded = extraEntries > 0 && entriesOpen;
   const hops = decideRuleFlowLayout(category) === "flow" && category !== "group" ? ui.getRuleHopNames(rule) : [];
-  const forwardLabel = FORWARD_TYPE_LABELS[rule?.forwardType as ForwardType] || "";
+  const group = page.forwardGroupById.get(Number(rule.forwardGroupId));
+  const groupMode = forwardGroupModeOf(group);
+  // Templates retain the original tool. Port-forward and chain listeners inherit the group's tool.
+  const forwardType = groupMode === "port" || groupMode === "chain"
+    ? getForwardGroupRuleForwardType(group, rule.forwardType)
+    : rule.forwardType;
+  const forwardLabel = FORWARD_TYPE_LABELS[forwardType as ForwardType] || "";
   const subtitleParts = [
     ui.getRuleResourceName(rule),
     hops.length > 0 ? `经 ${hops.join(" / ")}` : "",

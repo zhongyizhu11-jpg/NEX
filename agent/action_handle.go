@@ -31,6 +31,7 @@ func handleActionJobWithRuntimeSnapshot(cfg Config, a action, releaseRuntimeGate
 	ok := true
 	actionMessage := &actionMessage{}
 	skippedStaleRemove := false
+	resetUDPConntrack := false
 	if strings.TrimSpace(a.StatusType) == "runtime" {
 		mimicAction := isMimicRuntimeAction(a)
 		wireGuardAction := isWireGuardRuntimeAction(a)
@@ -181,6 +182,12 @@ func handleActionJobWithRuntimeSnapshot(cfg Config, a action, releaseRuntimeGate
 	logIPv6ActionDiagnostic(a)
 	logActionPortHandoff(a)
 	if a.Op == "apply" {
+		oldRuntime := previousRuntime
+		if oldRuntime == nil {
+			snapshot := captureLocalActionRuntimeSnapshot(a)
+			oldRuntime = &snapshot
+		}
+		resetUDPConntrack = kernelForwardHandoffNeedsUDPReset(a, oldRuntime)
 		cleanup := cleanupStaleRuntimeBeforeApply(cfg, a, actionMessage, previousRuntime)
 		if !cleanup.ok {
 			ok = false
@@ -239,9 +246,6 @@ func handleActionJobWithRuntimeSnapshot(cfg Config, a action, releaseRuntimeGate
 			}
 			requestLocalRuntimeStateUpload()
 		}
-		if ok && shouldReportActionStatus(a) {
-			writeState(a)
-		}
 	} else {
 		if shouldSkipRemoveForReassignedPort(a) {
 			ok = true
@@ -286,6 +290,12 @@ func handleActionJobWithRuntimeSnapshot(cfg Config, a action, releaseRuntimeGate
 		cleanupSupersededFXPPersistence(a, previousRuntime)
 	}
 	if ok && !skippedStaleRemove && a.Op == "apply" {
+		if resetUDPConntrack {
+			resetKernelForwardUDPConntrack(a.SourcePort)
+		}
+		if shouldReportActionStatus(a) {
+			writeState(a)
+		}
 		if desired, exists := desiredRunningRuleForAction(a); exists && countingRuleModeForForwardType(desired.ForwardType) == countingRuleProcess {
 			// Heartbeat reconciliation defers counter work while this action owns
 			// the listener. Schedule it as soon as the apply completes so a

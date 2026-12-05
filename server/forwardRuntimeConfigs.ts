@@ -87,6 +87,7 @@ export function buildRealmConfigToml(input: RealmConfigInput): string {
     "",
     "[network]",
     `use_udp = ${isForwardRuleProtocolUdpEnabled(input.protocol) ? "true" : "false"}`,
+    ...(normalizeForwardRuleProtocol(input.protocol) === "udp" ? ["no_tcp = true"] : []),
     "tcp_timeout = 300",
     "udp_timeout = 30",
     "ipv6_only = false",

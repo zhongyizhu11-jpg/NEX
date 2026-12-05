@@ -1,7 +1,9 @@
-export const SELF_TEST_TIMEOUT_SECONDS = 8;
+export const SELF_TEST_TIMEOUT_SECONDS = 20;
 export const RUNTIME_SELF_TEST_TIMEOUT_SECONDS = 45;
+// An idle Agent without an event stream may take 60 seconds to poll.
+export const SELF_TEST_DISPATCH_TIMEOUT_SECONDS = 70;
 // Delivery retries may renew their lease, never the lifetime of the test.
-export const SELF_TEST_MAX_LIFETIME_SECONDS = 90;
+export const SELF_TEST_MAX_LIFETIME_SECONDS = SELF_TEST_DISPATCH_TIMEOUT_SECONDS + RUNTIME_SELF_TEST_TIMEOUT_SECONDS;
 // A multi-hop tunnel needs one heartbeat/probe round on every participating
 // Agent.  Runtime reconciliation can take close to 20 seconds, so leave a
 // little headroom for the reports to make it back to the panel before the

@@ -3,7 +3,7 @@ import { forwardTests, InsertForwardTest, tunnelLatencyStats } from "../../drizz
 import { executeRaw, getDatabaseKind, getDb, insertAndGetId, nowDate, queryRaw, rawAffectedRows, rawEpochToDate, withDatabaseTransaction } from "../dbRuntime";
 import { flushPendingWrites } from "../dbWriteBatcher";
 import { boolLiteral, quoteIdentifier } from "../dbCompat";
-import { selfTestSweepActivity, SELF_TEST_MAX_LIFETIME_SECONDS, selfTestTimeoutSeconds } from "../selfTestTiming";
+import { selfTestSweepActivity, SELF_TEST_DISPATCH_TIMEOUT_SECONDS, SELF_TEST_MAX_LIFETIME_SECONDS, selfTestTimeoutSeconds } from "../selfTestTiming";
 
 // ==================== Forward Tests ====================
 
@@ -126,10 +126,10 @@ export async function getPendingForwardTestsByHost(hostId: number, leaseSeconds 
        FROM ${quoteIdentifier("forward_tests")}
       WHERE ${quoteIdentifier("hostId")} = ?
         AND ${quoteIdentifier("createdAt")} >= ?
-        AND (${quoteIdentifier("status")} = 'pending'
+        AND ((${quoteIdentifier("status")} = 'pending' AND ${quoteIdentifier("createdAt")} >= ?)
           OR (${quoteIdentifier("status")} = 'running' AND ${quoteIdentifier("updatedAt")} < ?))
       ORDER BY ${quoteIdentifier("createdAt")} ASC, ${quoteIdentifier("id")} ASC`,
-    [hostId, Math.floor(Date.now() / 1000) - SELF_TEST_MAX_LIFETIME_SECONDS, cutoff],
+    [hostId, Math.floor(Date.now() / 1000) - SELF_TEST_MAX_LIFETIME_SECONDS, Math.floor(Date.now() / 1000) - SELF_TEST_DISPATCH_TIMEOUT_SECONDS, cutoff],
   );
   const now = Math.floor(Date.now() / 1000);
   return rows.filter((row) => row.status !== "running"
@@ -151,10 +151,10 @@ export async function markForwardTestRunning(id: number, leaseSeconds = FORWARD_
          ${q("updatedAt")} = ?
      WHERE ${q("id")} = ?
        AND ${q("createdAt")} >= ?
-       AND (${q("status")} = 'pending'
+       AND ((${q("status")} = 'pending' AND ${q("createdAt")} >= ?)
          OR (${q("status")} = 'running' AND ${q("updatedAt")} < ?
            AND COALESCE(${q("firstDispatchedAt")}, ${q("updatedAt")}) >= ?))`,
-    [nowDate(), nowDate(), id, Math.floor(Date.now() / 1000) - SELF_TEST_MAX_LIFETIME_SECONDS, cutoff, runningCutoff],
+    [nowDate(), nowDate(), id, Math.floor(Date.now() / 1000) - SELF_TEST_MAX_LIFETIME_SECONDS, Math.floor(Date.now() / 1000) - SELF_TEST_DISPATCH_TIMEOUT_SECONDS, cutoff, runningCutoff],
   );
   const claimed = rawAffectedRows(result) > 0;
   if (claimed) selfTestSweepActivity.markActive();

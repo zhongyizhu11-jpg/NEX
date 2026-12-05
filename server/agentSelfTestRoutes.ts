@@ -32,7 +32,7 @@ import { FORWARD_TUNNEL_LATENCY_WAIT_MS } from "./selfTestTiming";
 import { liveBalanceForRule } from "./balanceLive";
 import { viaExitSegmentDetail, waitViaExitEntries, waitViaExitSegment } from "./selfTestViaExit";
 
-// 入口现测到在用出口的那一次（line-segment，8 秒超时）最多等多久
+// 入口现测到在用出口的那一次（line-segment）最多等多久
 const VIA_EXIT_SEGMENT_WAIT_MS = 10_000;
 
 async function resolveSelfTestTarget(rule: any) {

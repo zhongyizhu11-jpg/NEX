@@ -20,7 +20,6 @@ import { recoverManualTunnelProbeBatches, settleManualTunnelProbeBatch } from ".
 import { recoverManualForwardChainBatches, settleManualForwardChainBatch } from "./forwardChainManualProbe";
 import { forwardTestRequestMessage, isDurableForwardTestBatchId, TUNNEL_PROBE_BATCH_PREFIX } from "./repositories/forwardTestRepository";
 import { primeHostStatusNotifier, sweepOfflineHostsAndNotify } from "./hostStatusNotifier";
-import { clearRuleLatencyQueryCache } from "./ruleLatencyQueryCache";
 import { tunnelHopLatencyMode, tunnelHopModeText } from "./linkTestMessages";
 import { cleanOldAddressGeoCache, runHostGeoSweep } from "./hostGeo";
 import { pruneStaleAuthSessions } from "./repositories/sessionRepository";
@@ -318,15 +317,6 @@ export async function runSelfTestTimeoutSweep() {
         if (isDurableForwardTestBatchId(test.batchId)) continue;
         const meta = parseSelfTestMeta(forwardTestRequestMessage(test));
         if (meta?.kind === "tunnel" || meta?.kind === "tunnel-hop") continue;
-        if (!meta || meta.kind === "forward-via-tunnel") {
-          await db.insertTcpingStat({
-            ruleId: Number(test.ruleId),
-            hostId: Number(test.hostId),
-            latencyMs: null,
-            isTimeout: true,
-          });
-          clearRuleLatencyQueryCache();
-        }
         const targetPart = meta?.kind === "forward-chain"
           ? ` group=${meta.groupId}`
           : meta && "tunnelId" in meta && typeof meta.tunnelId === "number"

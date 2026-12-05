@@ -211,6 +211,28 @@ ${cleanupUdp}
   assert.deepEqual(result.stdout.trim().split("\n"), ["10", "12"]);
 });
 
+test("nft cleanup preserves another rule's masquerade for the same target", () => {
+  const commands = buildNftCleanupCmds({
+    id: 62, sourcePort: 16492, targetIp: "192.0.2.20", targetPort: 44367, protocol: "both",
+  }).filter((command) => command.includes("delete rule inet forwardx postrouting"));
+  const script = `
+nft() {
+  case "$*" in
+    "-a list chain "*)
+      printf '%s\n' \\
+        'ip daddr 192.0.2.20 udp dport 44367 masquerade comment "fwx-rule-62-masquerade-udp" # handle 10' \\
+        'ip daddr 192.0.2.20 udp dport 44367 masquerade comment "fwx-rule-63-masquerade-udp" # handle 11'
+      ;;
+    "delete rule "*) printf '%s\n' "\${!#}" ;;
+  esac
+}
+${commands.join("\n")}
+`;
+  const result = spawnSync("bash", ["-c", script], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), "10");
+});
+
 test("nft cleanup without a rule id avoids synthetic chains", () => {
   const commands = buildNftCleanupCmds({
     id: 0,

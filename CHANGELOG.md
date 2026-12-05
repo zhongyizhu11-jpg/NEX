@@ -4,6 +4,14 @@ NEX 面板每个版本的主要变化，新的在上面。括号里是同一版�
 
 完整的发布文件见 [GitHub Releases](https://github.com/zhongyizhu11-jpg/NEX/releases)，升级方法见[升级和备份](https://zhongyizhu11-jpg.github.io/NEX/guide/upgrade-backup)。
 
+## 2.3.564（Agent 2.2.278、FXP 2.2.153）
+
+- 端口转发或转发链更换引擎后，规则卡显示所引用链路的当前配置。
+- Realm 仅 UDP 模式只监听 UDP。
+- 单端口规则在用户态和内核态转发之间切换时，Agent 清理该监听端口的旧 UDP 连接跟踪记录。nftables 清理保留指向同一目标的其他规则的源地址转换。
+- 手动诊断分别计算任务领取和结果上报的时限。Agent 未上报的诊断不会记入转发延迟历史。
+- 真 Agent 联调验证 GOST 与其他五种转发引擎的双向切换，覆盖 TCP、UDP 和 TCP + UDP。GOST 切到 Nginx 时，既有 TCP 连接可能需要重连。
+
 ## 2.3.563（Agent 2.2.277、FXP 2.2.153）
 
 - 修复 nftables 清理时误删端口前缀相同的其他规则。

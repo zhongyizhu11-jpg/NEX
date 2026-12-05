@@ -468,7 +468,7 @@ function buildNftPostroutingTargetCleanupCmds(rule: any): string[] {
   const protos = forwardRuleProtocols(rule.protocol);
   const family = nftAddressFamily(targetIp);
   return protos.map((proto) => {
-    const awk = `awk -v family='${family}' -v addr='${targetIp}' -v proto='${proto}' -v port='${targetPort}' 'index($0, family " daddr " addr " ") && index($0, proto " dport " port " ") && index($0, " masquerade") {print $NF}'`;
+    const awk = `awk -v family='${family}' -v addr='${targetIp}' -v proto='${proto}' -v port='${targetPort}' 'index($0, " comment ") == 0 && index($0, family " daddr " addr " ") && index($0, proto " dport " port " ") && index($0, " masquerade") {print $NF}'`;
     return `if nft list chain inet ${nftTable} postrouting >/dev/null 2>&1; then for h in $(nft -a list chain inet ${nftTable} postrouting 2>/dev/null | ${awk}); do nft delete rule inet ${nftTable} postrouting handle "$h" 2>/dev/null; true; done; fi; true`;
   });
 }
@@ -576,7 +576,7 @@ export function buildNftForwardCmds(rule: any): string[] {
     nftOptional(`nft add chain inet ${nftTable} postrouting '{ type nat hook postrouting priority srcnat; policy accept; }'`),
     nftOptional(`nft add chain inet ${nftTable} forward '{ type filter hook forward priority filter; policy accept; }'`),
     `if nft list chain inet ${nftTable} prerouting >/dev/null 2>&1 && nft list chain inet ${nftTable} postrouting >/dev/null 2>&1 && nft list chain inet ${nftTable} forward >/dev/null 2>&1; then :; else echo "[nftables] forwarding chains are unavailable"; exit 1; fi`,
-    ...buildNftCleanupCmds(rule, { dockerAllowances: false }),
+    ...buildNftCleanupCmds(rule, { removeStateFiles: false, dockerAllowances: false }),
     nftOptional(`nft add table inet ${nftTable}`),
     nftOptional(`nft add chain inet ${nftTable} prerouting '{ type nat hook prerouting priority dstnat; policy accept; }'`),
     nftOptional(`nft add chain inet ${nftTable} postrouting '{ type nat hook postrouting priority srcnat; policy accept; }'`),

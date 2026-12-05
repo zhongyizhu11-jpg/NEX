@@ -53,7 +53,12 @@ services:
   # 落地：连上先写回「谁连的我」（就是真走的那台中转的地址），然后原样回显。$$ 是 compose 的转义，容器里是 $SOCAT_PEERADDR。
   target:
     image: nex-agent-e2e:local
-    entrypoint: ["socat", "-d", "TCP-LISTEN:9000,fork,reuseaddr", "SYSTEM:echo $$SOCAT_PEERADDR; exec cat"]
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        socat -d UDP-RECVFROM:9000,reuseaddr,fork EXEC:cat &
+        exec socat -d TCP-LISTEN:9000,fork,reuseaddr 'SYSTEM:echo $$SOCAT_PEERADDR; exec cat'
     networks:
       lab:
         ipv4_address: 10.77.0.31
