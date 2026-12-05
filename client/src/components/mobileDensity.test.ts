@@ -56,3 +56,10 @@ test("Token、服务两个列表不再套一张大白卡（手机上内容离屏
     assert.match(source, /hidden overflow-x-auto rounded-\[var\(--fx-radius-surface\)\] border border-\[var\(--fx-stroke-weak\)\] bg-\[var\(--fx-l1-surface\)\] sm:block/);
   }
 });
+
+test("规则卡从端口转发或转发链资源读取转发工具", () => {
+  const view = slice(read("../pages/Rules.tsx"), "function deriveRuleView(", "const RuleCard = memo");
+  assert.match(view, /page\.forwardGroupById\.get\(Number\(rule\.forwardGroupId\)\)/);
+  assert.match(view, /groupMode === "port" \|\| groupMode === "chain"\s*\? getForwardGroupRuleForwardType\(group, rule\.forwardType\)\s*: rule\.forwardType/);
+  assert.match(view, /FORWARD_TYPE_LABELS\[forwardType as ForwardType\]/);
+});
