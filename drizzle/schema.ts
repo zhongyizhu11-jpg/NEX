@@ -1149,6 +1149,7 @@ export const forwardGroups = table("forward_groups", {
   peerProbeEnabled: boolean("peerProbeEnabled").notNull().default(true),
   peerObserverHostIds: text("peerObserverHostIds"),
   /** 入口组按服务商的记录权重发布（带宽聚合的份额换成权重）；ddnsWeightState 是上一次发出去的权重（运行状态，JSON）。 */
+  ddnsPriorityEnabled: boolean("ddnsPriorityEnabled").notNull().default(false),
   ddnsWeightEnabled: boolean("ddnsWeightEnabled").notNull().default(false),
   ddnsWeightState: text("ddnsWeightState"),
   isEnabled: boolean("isEnabled").notNull().default(true),

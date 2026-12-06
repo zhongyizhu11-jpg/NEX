@@ -8,6 +8,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { forwardGroupMembers, forwardGroups, type ForwardRule } from "../../drizzle/schema";
 import type { SniReadinessTemplate } from "../tlsInboundReadiness";
 import { DEFAULT_DDNS_TTL, type DdnsSettings } from "../ddns";
+import { selectPriorityDdnsMember, type LineMemberStatus, type PriorityMember } from "../ddnsLinePlanner";
 import { prepareForwardGroupDdnsLines } from "../forwardGroupDdnsLines";
 import { getDb, nowDate } from "../dbRuntime";
 import { getForwardGroupTemplateRules } from "../repositories/forwardRuleRepository";
@@ -62,7 +63,7 @@ function resolveEntryGroupDdnsWeighting(
   const domain = String(group.domain || "").trim().toLowerCase();
   // 上一次的权重是不是写在现在这家服务商、这个名字、这个类型上：不是的话那边的设置面板收不了，只丢掉记的状态。
   const previousHere = previous && previous.provider === ddnsSettings.provider && previous.domain === domain && previous.recordType === recordType ? previous : null;
-  const wanted = dbBool(group.ddnsWeightEnabled)
+  const wanted = !dbBool(group.ddnsPriorityEnabled) && dbBool(group.ddnsWeightEnabled)
     && isBandwidthAggregationGroup(group)
     && ddnsWeightRecordTypeSupported(recordType)
     && ddnsWeightSupport(ddnsSettings).supported;
@@ -165,7 +166,10 @@ export async function syncEntryGroupDdns(group: any, ddnsSettings: any, options:
   if (!lineCtx) return syncEntryGroupDefaultDdns(group, ddnsSettings, options, null);
   const hook = createForwardGroupLineHook(group, lineCtx);
   await syncEntryGroupDefaultDdns(group, ddnsSettings, options, hook);
-  if (hook.settled) await syncForwardGroupLinesAfterDefault(group, ddnsSettings, hook, "multi", options);
+  if (hook.settled) {
+    const mode = dbBool(group.ddnsPriorityEnabled) ? "single" : "multi";
+    await syncForwardGroupLinesAfterDefault(group, ddnsSettings, hook, mode, options);
+  }
 }
 
 /*
@@ -236,6 +240,7 @@ async function holdEntryGroupDdns(
   }
 
   const retained = plan.values;
+  const priorityEnabled = dbBool(group.ddnsPriorityEnabled);
   const joined = retained.join(",");
   const partial = ddnsValueSetSignature(joined) !== ddnsValueSetSignature(previousValue);
   const holdMessage = `${reason}；${partial ? "保留未超量的入口" : "全部入口都不健康，保留上一轮发布的"} ${retained.length} 条解析，等待成员恢复`;
@@ -247,17 +252,22 @@ async function holdEntryGroupDdns(
     });
     return;
   }
-  if (!partial && !options.forceSync && !exactDdnsReconciliationDue(group, joined)) {
+  if (!partial && !options.forceSync && !(priorityEnabled && weightsHere) && !exactDdnsReconciliationDue(group, joined)) {
     await updateForwardGroupRuntimeIfChanged(db, group, { lastStatus: "down", lastMessage: holdMessage });
     return;
   }
   // 保留下来的值之前带着权重就原样带着（集合里每个值都有、而且不止一条）；凑不齐就把权重收掉。
-  const heldWeights = weightsHere && retained.length >= 2 && retained.every((value) => value in weightsHere)
+  const heldWeights = !priorityEnabled && weightsHere && retained.length >= 2 && retained.every((value) => value in weightsHere)
     ? Object.fromEntries(retained.map((value) => [value, weightsHere[value]]))
     : null;
   if (deferProviderWrite()) return "deferred" as const;
   try {
-    const published = await publishForwardGroupDdnsValues(group, { groupId, domain, recordType, values: retained, ttl }, { weights: heldWeights, clearWeights: !heldWeights && !!weightsHere, previousMirrorWeighted });
+    const published = await publishForwardGroupDdnsValues(group, { groupId, domain, recordType, values: retained, ttl }, {
+      weights: heldWeights,
+      clearWeights: !heldWeights && !!weightsHere,
+      previousMirrorWeighted,
+      mirrorMemberId: priorityEnabled && !partial && retained.length === 1 ? Number(group.activeMemberId) || undefined : undefined,
+    });
     rememberExactDdnsReconciliation(group, joined);
     await db.update(forwardGroups).set({
       lastDdnsValue: joined,
@@ -283,7 +293,7 @@ async function holdEntryGroupDdns(
 
 async function syncEntryGroupDefaultDdns(group: LineGroupRow, ddnsSettings: DdnsSettings, options: ForwardGroupFailoverOptions = {}, lines: ForwardGroupLineHook | null = null) {
   const classified = await classifyEntryGroupMembers(group, options, lines);
-  const plan = await planEntryGroupPublish(group, classified, lines);
+  const plan = await planEntryGroupPublish(group, classified, lines, options);
   return publishEntryGroupDefaultDdns(group, ddnsSettings, options, lines, classified, plan);
 }
 
@@ -302,6 +312,15 @@ async function classifyEntryGroupMembers(group: LineGroupRow, options: ForwardGr
   const recordType = normalizeForwardGroupRecordType(group.recordType);
   const previousValue = String(group.lastDdnsValue || "").trim();
   const previousValues = new Set(previousValue.split(",").map((value) => value.trim()).filter(Boolean));
+  const priorityEnabled = dbBool(group.ddnsPriorityEnabled);
+  const priorityMembers: PriorityMember[] = [];
+  const note = (member: LooseRow, value: string, status: LineMemberStatus) => {
+    const recovered = priorityEnabled && status === "up";
+    lines?.note(member, value, status, recovered);
+    if (priorityEnabled) {
+      priorityMembers.push({ memberId: Number(member.id), priority: Number(member.priority || 0), value, status, recovered });
+    }
+  };
   const values: string[] = [];
   const excluded: string[] = [];
   const quotaExcludedValues: string[] = [];
@@ -359,7 +378,7 @@ async function classifyEntryGroupMembers(group: LineGroupRow, options: ForwardGr
     if (member.memberType !== "host") continue;
     const value = await memberDdnsValue(member, recordType).catch(() => "");
     if (!value) {
-      lines?.note(member, "", "down");
+      note(member, "", "down");
       continue;
     }
     valuedMemberCount += 1;
@@ -369,7 +388,7 @@ async function classifyEntryGroupMembers(group: LineGroupRow, options: ForwardGr
       && (await sniReadyGroupCandidates({ id: group.id, activeMemberId: null }, sniTemplates, [member])).length === 0) {
       if (!excluded.includes(value)) excluded.push(value);
       // 分线路那边也只当「还在等」：不在任何线路的解析里，就不会被加进去
-      lines?.note(member, value, "pending");
+      note(member, value, "pending");
       continue;
     }
     const liveness = await resolveMemberAgentLiveness(member, chinaHealthNow);
@@ -381,7 +400,7 @@ async function classifyEntryGroupMembers(group: LineGroupRow, options: ForwardGr
       trafficExcludedMemberCount += 1;
       if (!excluded.includes(value)) excluded.push(value);
       if (!quotaExcludedValues.includes(value)) quotaExcludedValues.push(value);
-      lines?.note(member, value, "quota");
+      note(member, value, "quota");
       continue;
     }
     const checkedAt = chinaHealthEnabled ? member.chinaHealthCheckedAt : member.lastCheckedAt;
@@ -402,8 +421,8 @@ async function classifyEntryGroupMembers(group: LineGroupRow, options: ForwardGr
       } else if (!excluded.includes(value)) {
         excluded.push(value);
       }
-      lines?.note(member, value, "pending");
-      if (recordType === "CNAME" && previouslyIncluded && !lines) break;
+      note(member, value, "pending");
+      if (!priorityEnabled && recordType === "CNAME" && previouslyIncluded && !lines) break;
       continue;
     }
     let observedFailureSince: Date | null = null;
@@ -435,8 +454,8 @@ async function classifyEntryGroupMembers(group: LineGroupRow, options: ForwardGr
       // 分线路时只有默认线路上的成员在等结果才让默认线路等；线路成员的等待由线路规划自己处理。
       if (!lines || lines.defaultMemberIds.has(memberId)) pendingAgentHealth = true;
       if (previouslyIncluded) includeMember(member, value);
-      lines?.note(member, value, "pending");
-      if (recordType === "CNAME" && previouslyIncluded && !lines) break;
+      note(member, value, "pending");
+      if (!priorityEnabled && recordType === "CNAME" && previouslyIncluded && !lines) break;
       continue;
     }
 
@@ -514,14 +533,23 @@ async function classifyEntryGroupMembers(group: LineGroupRow, options: ForwardGr
 
     if (decision.holdReason === "recovering") recoveringCount += 1;
     if (decision.holdReason === "flap") flapHeldCount += 1;
-    if (decision.holdReason) heldHealthy.push({ member, value });
+    if (!priorityEnabled && decision.holdReason) heldHealthy.push({ member, value });
     if (decision.recheckAt) pendingHealthExpiryCandidates.push(decision.recheckAt);
     if (include) includeMember(member, value);
     else if (!excluded.includes(value)) excluded.push(value);
     if (previouslyIncluded && !include) autoChanges.push({ memberId, kind: "removed" });
     if (!previouslyIncluded && include && !neverFailed) autoChanges.push({ memberId, kind: "added" });
-    // 健康但还在观察 / 被抖动抑制压着的成员，分线路那边只当「还在等」（不新加进线路）。
-    lines?.note(member, value, include ? "up" : healthy ? "pending" : "down");
+    if (priorityEnabled) {
+      const ready = include && decision.recoveredLongEnough;
+      const status = healthy ? (ready ? "up" : "recovering") : (decision.failedLongEnough ? "down" : "grace");
+      if (healthy && include && !ready) {
+        const recoverySince = Math.max(healthySince?.getTime() || 0, liveness.lastRestoredAt || 0);
+        pendingHealthExpiryCandidates.push(recoverySince + recoverMs);
+      }
+      note(member, value, status);
+    } else {
+      note(member, value, include ? "up" : healthy ? "pending" : "down");
+    }
     healthWindows.push({
       healthy,
       failureSince,
@@ -531,14 +559,14 @@ async function classifyEntryGroupMembers(group: LineGroupRow, options: ForwardGr
       recoveredLongEnough: true,
     });
     // 分线路时每条线路各取一个 CNAME，得把所有成员都评估完。
-    if (recordType === "CNAME" && include && !lines) break;
+    if (!priorityEnabled && recordType === "CNAME" && include && !lines) break;
   }
   /*
     逃生：这一轮解析里一个成员都留不下（全挂），而有成员已经恢复健康、只是还在等观察时间或被抖动抑制压着 ——
     不等了，直接把它们加回来。恢复观察和抖动抑制是防「好了又坏」来回改解析的，前提是解析里还有别的入口能用；
     宁可多改一次，也不能让域名只指着一批坏的入口（主备组同理：当前成员不可用时换人不受这两样限制）。
   */
-  if (values.length === 0 && heldHealthy.length > 0) {
+  if (!priorityEnabled && values.length === 0 && heldHealthy.length > 0) {
     for (const held of heldHealthy) {
       includeMember(held.member, held.value);
       const index = excluded.indexOf(held.value);
@@ -576,6 +604,8 @@ async function classifyEntryGroupMembers(group: LineGroupRow, options: ForwardGr
     externalDownCount,
     peerObservedCount,
     autoChanges,
+    priorityEnabled,
+    priorityMembers,
     aggregationMembers,
   };
 }
@@ -616,7 +646,7 @@ async function entryAgentSelectionStillCurrent(group: LineGroupRow, c: EntryGrou
   return true;
 }
 
-async function planEntryGroupPublish(group: LineGroupRow, c: EntryGroupClassification, lines: ForwardGroupLineHook | null) {
+async function planEntryGroupPublish(group: LineGroupRow, c: EntryGroupClassification, lines: ForwardGroupLineHook | null, options: ForwardGroupFailoverOptions) {
   let { activeMemberId } = c;
   const { members, recordType, previousValues, values, excluded, healthWindows, agentLivenessByMemberId, pendingHealthExpiryCandidates, chinaHealthEnabled, chinaHealthNow, failoverMs, recoverMs, recoveringCount, flapHeldCount, externalKeptCount, externalDownCount, aggregationMembers } = c;
   const healthWindowRecheckAt = nextForwardGroupHealthRecheckAt({
@@ -655,13 +685,25 @@ async function planEntryGroupPublish(group: LineGroupRow, c: EntryGroupClassific
   // Bandwidth aggregation reorders the healthy entries so the front VPS hosts
   // with the most spare uplink are offered to clients first. It never adds or
   // removes an entry, so the health decisions above still stand.
-  const aggregation = await resolveEntryGroupAggregation(group, aggregationMembers, values, recordType)
+  const aggregation = c.priorityEnabled ? null : await resolveEntryGroupAggregation(group, aggregationMembers, values, recordType)
     .catch(() => null);
-  const publishedValues = aggregation?.values ?? values;
-  const aggregationSuffix = aggregation?.applied ? `；${aggregation.note}` : "";
+  const prioritySelection = c.priorityEnabled ? selectPriorityDdnsMember(
+    lines ? c.priorityMembers.filter((member) => lines.defaultMemberIds.has(member.memberId)) : c.priorityMembers,
+    previousValues,
+    recordType,
+    {
+      autoFailback: dbBool(group.autoFailback, true),
+      forcePriority: options.forcePriority,
+      activeMemberId: Number(group.activeMemberId) || undefined,
+    },
+  ) : null;
+  if (prioritySelection) activeMemberId = prioritySelection.members[0]?.memberId ?? null;
+  const publishedValues = prioritySelection?.values ?? aggregation?.values ?? values;
+  const aggregationSuffix = prioritySelection ? "；按优先级解析" : aggregation?.applied ? `；${aggregation.note}` : "";
 
   const joined = publishedValues.join(",");
-  const excludedSuffix = excluded.length > 0 ? `；已临时剔除 ${excluded.length} 个不健康入口` : "";
+  const excludedCount = excluded.filter((value) => !publishedValues.includes(value)).length;
+  const excludedSuffix = excludedCount > 0 ? `；已临时剔除 ${excludedCount} 个不健康入口` : "";
   // 健康却没在解析里、面板连不上却还在的，各说一句原因。没有这些情况时是空串，状态消息和以前一样。
   const holdSuffix = [
     recoveringCount > 0 ? `；${recoveringCount} 个入口已恢复，持续正常 ${Math.round(recoverMs / 1000)} 秒后加回` : "",
@@ -686,7 +728,7 @@ async function publishEntryGroupDefaultDdns(
 ) {
   const db = await getDb();
   const forceSync = !!options.forceSync;
-  const { recordType, previousValue, previousValues, values, excluded, quotaExcludedValues, pendingAgentHealth, trafficExcludedMemberCount, valuedMemberCount, externalKeptCount, externalDownCount, peerObservedCount, autoChanges } = c;
+  const { recordType, previousValue, previousValues, excluded, quotaExcludedValues, pendingAgentHealth, trafficExcludedMemberCount, valuedMemberCount, externalKeptCount, externalDownCount, peerObservedCount, autoChanges } = c;
   const { activeMemberId, aggregation, publishedValues, aggregationSuffix, joined, excludedSuffix, holdSuffix, addedValues, removedValues } = plan;
   const agentSelectionStillCurrent = () => entryAgentSelectionStillCurrent(group, c);
   const retryChangedAgentSelection = () => {
@@ -758,13 +800,14 @@ async function publishEntryGroupDefaultDdns(
   }
 
   // 按权重解析（开了、服务商支持、聚合生效时才有权重；否则 weights 是 null，下面和以前一样）。
+  const priorityMemberChanged = c.priorityEnabled && activeMemberId !== (Number(group.activeMemberId) || null);
   const weighting = resolveEntryGroupDdnsWeighting(group, ddnsSettings, aggregation?.plan || null, publishedValues, recordType);
   const peerSuffix = peerObservedCount > 0 && externalDownCount === 0 && externalKeptCount === 0 ? `；外部观察 ${peerObservedCount} 个入口` : "";
 
   // A DNS record set is unordered at the provider, so only a change in the set
   // itself is worth a write. Comparing the sorted values keeps an aggregation
   // reorder from re-pushing the same records on every sync.
-  if (!forceSync && ddnsValueSetSignature(previousValue) === ddnsValueSetSignature(joined) && !exactDdnsReconciliationDue(group, joined) && !weighting.writeNeeded) {
+  if (!forceSync && !priorityMemberChanged && ddnsValueSetSignature(previousValue) === ddnsValueSetSignature(joined) && !exactDdnsReconciliationDue(group, joined) && !weighting.writeNeeded) {
     await updateForwardGroupRuntimeIfChanged(db, group, {
       lastStatus: "healthy",
       lastMessage: `入口组 DDNS 已是最新；${publishedValues.length} 个入口${excludedSuffix}${aggregationSuffix}${weighting.note}${holdSuffix}${peerSuffix}`,
@@ -787,7 +830,12 @@ async function publishEntryGroupDefaultDdns(
       recordType,
       values: publishedValues,
       ttl: Number(ddnsSettings.ttl || DEFAULT_DDNS_TTL),
-    }, { weights: weighting.weights, clearWeights: weighting.clearWeights, previousMirrorWeighted: weighting.previousMirrorWeighted });
+    }, {
+      weights: weighting.weights,
+      clearWeights: weighting.clearWeights,
+      previousMirrorWeighted: weighting.previousMirrorWeighted,
+      mirrorMemberId: c.priorityEnabled ? activeMemberId ?? undefined : undefined,
+    });
     if (!(await agentSelectionStillCurrent())) {
       retryChangedAgentSelection();
       return;
@@ -808,11 +856,12 @@ async function publishEntryGroupDefaultDdns(
     if (!forceSync && !options.manual && !options.forcePriority) {
       // 自动进出各记一笔（抖动抑制按成员计数）。写事件失败不影响已经发布的解析。
       for (const change of autoChanges) {
+        if (c.priorityEnabled && change.kind === "added" && change.memberId !== activeMemberId) continue;
         await insertForwardGroupEvent(Number(group.id), change.memberId, FORWARD_GROUP_AUTO_SWITCH_EVENT, change.kind === "removed" ? "自动剔除：入口异常达到故障观察时间" : "自动加回：入口恢复达到稳定观察时间")
           .catch((error) => console.warn(`[ForwardGroup] auto-switch event failed group=${group.id}: ${error instanceof Error ? error.message : String(error)}`));
       }
     }
-    if (previousValue && previousValue !== joined) recordForwardGroupSwitchEvent({ group, mode: "entry", toLabel: `${values.length} 个健康入口`, reason: `新增 ${addedValues.length} 个、剔除 ${removedValues.length} 个` }); // 事件时间线
+    if (previousValue && previousValue !== joined) recordForwardGroupSwitchEvent({ group, mode: "entry", toLabel: `${publishedValues.length} 个入口`, reason: `新增 ${addedValues.length} 个、剔除 ${removedValues.length} 个` }); // 事件时间线
     if (groupSwitchNotifyEnabled(group) && !switchNotifySuppressed(options) && previousValue && previousValue !== joined) {
       void notifyForwardGroupSwitch({
         groupId: Number(group.id),
@@ -822,14 +871,14 @@ async function publishEntryGroupDefaultDdns(
         recordType,
         fromLabel: "原入口集合",
         fromValue: previousValue,
-        toLabel: `${values.length} 个健康入口`,
+        toLabel: `${publishedValues.length} 个入口`,
         toValue: joined,
         reason: removedValues.length > 0 && addedValues.length === 0
           ? "入口异常达到故障观察时间，已自动剔除"
           : addedValues.length > 0 && removedValues.length === 0
             ? "入口恢复达到稳定观察时间，已自动恢复"
             : "入口可用列表变化，已自动同步解析",
-        detail: `新增 ${addedValues.length} 个；剔除 ${removedValues.length} 个；当前健康入口 ${values.length} 个`,
+        detail: `新增 ${addedValues.length} 个；剔除 ${removedValues.length} 个；当前发布 ${publishedValues.length} 个入口`,
       }).catch((error) => {
         console.warn(`[ForwardGroup] switch notify failed group=${group.id}: ${error instanceof Error ? error.message : String(error)}`);
       });

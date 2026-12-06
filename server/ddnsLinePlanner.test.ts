@@ -288,3 +288,25 @@ test("记录集比较与顺序、大小写（CNAME）无关", () => {
   assert.equal(sameDdnsValueSet("A", ["198.51.100.1"], ["198.51.100.1", "198.51.100.2"]), false);
   assert.equal(sameDdnsValueSet("CNAME", ["A.example.com."], ["a.example.com"]), true);
 });
+
+test("priority DNS holds during grace, switches on failure, and applies failback independently per line", () => {
+  const main = member(1, "198.51.100.1", [DEFAULT, TELECOM], { recovered: true });
+  const backup = member(2, "198.51.100.2", [DEFAULT, TELECOM], { recovered: true });
+  const options = (current: string) => ({
+    mode: "single" as const,
+    defaultPreviousValues: [current],
+    previous: { [TELECOM.id]: { ...TELECOM, values: [current] } },
+    autoFailback: true,
+  });
+  const assertSelected = (result: ReturnType<typeof plan>, value: string) => {
+    assert.deepEqual(result.defaultValues, [value]);
+    assert.deepEqual(line(result, TELECOM.id)?.values, [value]);
+  };
+  assertSelected(plan({ ...options(main.value), members: [{ ...main, status: "grace" }, backup] }), main.value);
+  assertSelected(plan({ ...options(main.value), members: [{ ...main, status: "down" }, backup] }), backup.value);
+  assertSelected(plan({ ...options(backup.value), members: [{ ...main, status: "recovering" }, backup] }), backup.value);
+  assertSelected(plan({ ...options(backup.value), members: [main, backup] }), main.value);
+  assertSelected(plan({ ...options(backup.value), members: [main, backup], autoFailback: false }), backup.value);
+  assertSelected(plan({ ...options(backup.value), members: [main, backup], autoFailback: false, forcePriority: true }), main.value);
+  assertSelected(plan({ ...options(backup.value), members: [{ ...main, status: "recovering" }, { ...backup, status: "quota" }] }), main.value);
+});

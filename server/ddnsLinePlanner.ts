@@ -32,6 +32,8 @@ export type LineMemberStatus =
   | "grace"
   /** 健康结果还没出来：同上。 */
   | "pending"
+  /** 已恢复，仍在观察期，仅在无可用入口时加回。 */
+  | "recovering"
   /** 不可用（故障观察时间已到 / 未恢复 / 没有可用地址）。 */
   | "down"
   /** 主机流量到阈值：立刻剔除，保留上一次记录时也剔掉。 */
@@ -61,11 +63,13 @@ export type LinePlanInput = {
   members: LinePlannerMember[];
   /** 默认线路上一轮发布的值（组的 lastDdnsValue）。 */
   defaultPreviousValues: string[];
+  defaultActiveMemberId?: number;
   /** 上一轮每条非默认线路的状态，按线路 id。 */
-  previous: Record<string, Pick<DdnsLineStateEntry, "id" | "name" | "values">>;
+  previous: Record<string, Pick<DdnsLineStateEntry, "id" | "name" | "values"> & Partial<Pick<DdnsLineStateEntry, "memberIds">>>;
   fallback: DdnsLineFallbackMode;
   /** 主备组：高优先级成员恢复后自动回切。 */
   autoFailback?: boolean;
+  forcePriority?: boolean;
   /** 入口组的带宽排序：给出一条线路的成员和值，返回排好的值（只能重排，不能增删）。 */
   rank?: (members: LinePlannerMember[], values: string[]) => string[];
 };
@@ -149,19 +153,27 @@ function selectMulti(members: LinePlannerMember[], previous: Set<string>, record
  * 主备组：每条线路一个成员。当前在用的成员还没到故障观察时间就不换；它不可用了换顺序最靠前的
  * 可用成员；开了自动回切时，排在它前面的成员恢复够久了就切回去。和默认线路的主备规则一致。
  */
-function selectSingle(members: LinePlannerMember[], previous: Set<string>, recordType: string, autoFailback: boolean): Selection {
+export type PriorityMember = Pick<LinePlannerMember, "memberId" | "priority" | "value" | "status" | "recovered">;
+
+export function selectPriorityDdnsMember<T extends PriorityMember>(
+  members: T[], previous: Set<string>, recordType: string,
+  options: { autoFailback?: boolean; forcePriority?: boolean; activeMemberId?: number },
+): { values: string[]; members: T[] } {
   const usable = members.filter((member) => normalizeValue(recordType, member.value));
-  const current = usable.find((member) => previous.has(normalizeValue(recordType, member.value)));
+  const previousMembers = usable.filter((member) => previous.has(normalizeValue(recordType, member.value)));
+  const current = previousMembers.find((member) => member.memberId === options.activeMemberId) ?? previousMembers[0];
   const firstUp = usable.find((member) => member.status === "up");
-  let pick: LinePlannerMember | undefined;
-  if (current && (current.status === "up" || current.status === "grace" || current.status === "pending")) {
+  let pick: T | undefined;
+  if (options.forcePriority && firstUp) {
+    pick = firstUp;
+  } else if (current && (current.status === "up" || current.status === "grace" || current.status === "pending" || current.status === "recovering")) {
     pick = current;
-    if (autoFailback && current.status === "up") {
+    if (options.autoFailback && current.status === "up") {
       const better = usable.find((member) => member.status === "up" && member.recovered && member.priority < current.priority);
       if (better) pick = better;
     }
   } else {
-    pick = firstUp;
+    pick = firstUp ?? usable.find((member) => member.status === "recovering");
   }
   return pick ? { values: [normalizeValue(recordType, pick.value)], members: [pick] } : { values: [], members: [] };
 }
@@ -169,10 +181,10 @@ function selectSingle(members: LinePlannerMember[], previous: Set<string>, recor
 export function planDdnsLineRecordSets(input: LinePlanInput): LinePlan {
   const recordType = String(input.recordType || "A").trim().toUpperCase();
   const members = [...input.members].sort(byPriority);
-  const select = (list: LinePlannerMember[], previousValues: Iterable<string>): Selection => {
+  const select = (list: LinePlannerMember[], previousValues: Iterable<string>, activeMemberId?: number): Selection => {
     const previous = new Set(Array.from(previousValues, (value) => normalizeValue(recordType, value)).filter(Boolean));
     const selection = input.mode === "single"
-      ? selectSingle(list, previous, recordType, !!input.autoFailback)
+      ? selectPriorityDdnsMember(list, previous, recordType, { autoFailback: input.autoFailback, forcePriority: input.forcePriority, activeMemberId })
       : selectMulti(list, previous, recordType);
     if (input.mode === "multi" && input.rank && selection.values.length > 1) {
       const ranked = input.rank(selection.members, selection.values);
@@ -184,7 +196,7 @@ export function planDdnsLineRecordSets(input: LinePlanInput): LinePlan {
   };
 
   const defaultMembers = defaultLineMembers(members, input.defaultLine);
-  const defaultSelection = select(defaultMembers, input.defaultPreviousValues);
+  const defaultSelection = select(defaultMembers, input.defaultPreviousValues, input.defaultActiveMemberId);
   const quotaValues = new Set(members
     .filter((member) => member.status === "quota")
     .map((member) => normalizeValue(recordType, member.value))
@@ -208,7 +220,8 @@ export function planDdnsLineRecordSets(input: LinePlanInput): LinePlan {
       entries.push(remove("unassigned"));
       continue;
     }
-    const selection = select(lineMembers, previous?.values || []);
+    const activeMemberId = previous?.memberIds?.length === 1 ? previous.memberIds[0] : undefined;
+    const selection = select(lineMembers, previous?.values || [], activeMemberId);
     if (selection.values.length > 0) {
       entries.push({ line, action: "publish", values: selection.values, memberIds: selection.members.map((member) => member.memberId), source: "members", reason: "members" });
       continue;

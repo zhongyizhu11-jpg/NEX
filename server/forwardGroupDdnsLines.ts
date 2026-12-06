@@ -54,6 +54,7 @@ export type ForwardGroupLineGroup = {
   ddnsLineState?: unknown;
   lastDdnsValue?: unknown;
   autoFailback?: unknown;
+  activeMemberId?: unknown;
 };
 
 export type ForwardGroupLineContext = {
@@ -109,6 +110,7 @@ export type ForwardGroupLineSyncInput = {
   mode: LinePlanInput["mode"];
   members: LinePlannerMember[];
   forceSync?: boolean;
+  forcePriority?: boolean;
   rank?: LinePlanInput["rank"];
   /**
    * 评估只算结论时用（见 forwardGroups/evaluateScope.ts 的 deferProviderWrite）：走到要写服务商的地方先问一句，
@@ -191,9 +193,11 @@ export async function syncForwardGroupDdnsLines(input: ForwardGroupLineSyncInput
     defaultLine: ctx.defaultLine,
     members: input.members,
     defaultPreviousValues: String(group.lastDdnsValue || "").split(",").map((value) => value.trim()).filter(Boolean),
+    defaultActiveMemberId: Number(group.activeMemberId) || undefined,
     previous: previousLines,
     fallback: ctx.fallback,
     autoFailback: truthy(group.autoFailback, true),
+    forcePriority: input.forcePriority,
     rank: input.rank,
   });
 

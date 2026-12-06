@@ -1101,7 +1101,7 @@ async function assertMemberChangeHasNoSelfForwardLoop(group: any, groupMode: For
 export async function replaceForwardGroupMembers(
   groupId: number,
   members: ForwardGroupMemberInput[],
-  options: { skipSync?: boolean; deferRefresh?: boolean; scheduleAt?: Date } = {},
+  options: { skipSync?: boolean; deferRefresh?: boolean; scheduleAt?: Date; forcePriority?: boolean } = {},
 ) {
   try {
     return await replaceForwardGroupMembersUnwatched(groupId, members, options);
@@ -1113,7 +1113,7 @@ export async function replaceForwardGroupMembers(
 async function replaceForwardGroupMembersUnwatched(
   groupId: number,
   members: ForwardGroupMemberInput[],
-  options: { skipSync?: boolean; deferRefresh?: boolean; scheduleAt?: Date } = {},
+  options: { skipSync?: boolean; deferRefresh?: boolean; scheduleAt?: Date; forcePriority?: boolean } = {},
 ) {
   const group = await getForwardGroupById(groupId);
   const groupMode = forwardGroupModeOf(group);
@@ -1237,7 +1237,7 @@ async function replaceForwardGroupMembersUnwatched(
   invalidateProxySubCacheAll();
   if (options.skipSync) return;
   if (isCollectionGroupMode(groupMode)) {
-    await runForwardGroupFailover(groupId, { forceSync: true, manual: true });
+    await runForwardGroupFailover(groupId, { forceSync: true, manual: true, forcePriority: options.forcePriority });
     await refreshForwardGroupReferences(groupId, {
       reason: `${groupMode}-group-members-updated`,
       previousHostIds,

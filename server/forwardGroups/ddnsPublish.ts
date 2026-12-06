@@ -9,6 +9,7 @@ import { eq } from "drizzle-orm";
 import { forwardGroups } from "../../drizzle/schema";
 import { appendPanelLog } from "../_core/panelLogger";
 import { DEFAULT_DDNS_TTL, getDdnsSettings, updateDdnsRecordValues, type DdnsRecordValuesInput, type DdnsSettings } from "../ddns";
+import { dbBool } from "../repositories/repositoryUtils";
 import { forwardGroupMirrorRecordType, mirrorForwardGroupDdnsValues } from "../forwardGroupDualStackDdns";
 import { syncForwardGroupDdnsLines, type ForwardGroupLineContext } from "../forwardGroupDdnsLines";
 import type { LineMemberStatus, LinePlannerMember } from "../ddnsLinePlanner";
@@ -55,9 +56,9 @@ export async function memberDdnsValue(member: any, recordType: ForwardGroupRecor
 type ForwardGroupDdnsTarget = { id?: unknown; domain?: unknown; recordType?: unknown; ddnsDualStack?: unknown; ddnsAutoResolveEnabled?: unknown };
 
 /** 主记录发了 primaryValues 时，双栈副记录上该是哪些值（按成员一一对应）。 */
-async function forwardGroupMirrorPairs(group: ForwardGroupDdnsTarget, primaryType: ForwardGroupRecordType, mirrorType: "A" | "AAAA") {
+async function forwardGroupMirrorPairs(group: ForwardGroupDdnsTarget, primaryType: ForwardGroupRecordType, mirrorType: "A" | "AAAA", memberId?: number) {
   const pairs: Array<{ primary: string; mirror: string }> = [];
-  const members: unknown[] = sortedMembers(group);
+  const members = sortedMembers(group).filter((member) => memberId === undefined || Number(member.id) === memberId);
   for (const member of members) {
     const primary = await memberDdnsValue(member, primaryType).catch(() => "");
     const mirror = primary ? await memberDdnsValue(member, mirrorType).catch(() => "") : "";
@@ -66,8 +67,8 @@ async function forwardGroupMirrorPairs(group: ForwardGroupDdnsTarget, primaryTyp
   return pairs;
 }
 
-async function forwardGroupMirrorValues(group: ForwardGroupDdnsTarget, primaryType: ForwardGroupRecordType, mirrorType: "A" | "AAAA", primaryValues: string[]) {
-  return mirrorForwardGroupDdnsValues(primaryValues, await forwardGroupMirrorPairs(group, primaryType, mirrorType));
+async function forwardGroupMirrorValues(group: ForwardGroupDdnsTarget, primaryType: ForwardGroupRecordType, mirrorType: "A" | "AAAA", primaryValues: string[], memberId?: number) {
+  return mirrorForwardGroupDdnsValues(primaryValues, await forwardGroupMirrorPairs(group, primaryType, mirrorType, memberId));
 }
 
 /*
@@ -78,7 +79,7 @@ async function forwardGroupMirrorValues(group: ForwardGroupDdnsTarget, primaryTy
   previousMirrorWeighted）：发不了权重的记录（只剩一个值、副记录凑不齐）每次发布都去收一遍，
   阿里云那边就是每次一个无条件的写请求。
 */
-type ForwardGroupDdnsWeighting = { weights?: DdnsWeights | null; clearWeights?: boolean; previousMirrorWeighted?: boolean };
+type ForwardGroupDdnsWeighting = { weights?: DdnsWeights | null; clearWeights?: boolean; previousMirrorWeighted?: boolean; mirrorMemberId?: number };
 
 /** 返回双栈副记录这次是不是按权重发的（记进 ddnsWeightState，下一次决定要不要收）。 */
 export async function publishForwardGroupDdnsValues(group: ForwardGroupDdnsTarget, input: DdnsRecordValuesInput, weighting: ForwardGroupDdnsWeighting = {}): Promise<{ mirrorWeighted: boolean }> {
@@ -87,7 +88,7 @@ export async function publishForwardGroupDdnsValues(group: ForwardGroupDdnsTarge
     await updateDdnsRecordValues(input);
     if (!mirrorType) return { mirrorWeighted: false };
     const primaryType = normalizeForwardGroupRecordType(input.recordType);
-    await updateDdnsRecordValues({ ...input, recordType: mirrorType, values: await forwardGroupMirrorValues(group, primaryType, mirrorType, input.values) });
+    await updateDdnsRecordValues({ ...input, recordType: mirrorType, values: await forwardGroupMirrorValues(group, primaryType, mirrorType, input.values, weighting.mirrorMemberId) });
     return { mirrorWeighted: false };
   }
   const settings = await getDdnsSettings();
@@ -111,7 +112,7 @@ export async function publishForwardGroupDdnsValues(group: ForwardGroupDdnsTarge
   if (!mirrorType) return { mirrorWeighted: false };
   // 双栈副记录跟着同一批成员走：权重也按成员带过去（副记录上凑不齐的就不带权重）。
   const primaryType = normalizeForwardGroupRecordType(input.recordType);
-  const pairs = await forwardGroupMirrorPairs(group, primaryType, mirrorType);
+  const pairs = await forwardGroupMirrorPairs(group, primaryType, mirrorType, weighting.mirrorMemberId);
   const mirrorValues = mirrorForwardGroupDdnsValues(input.values, pairs);
   let mirrorWeights: DdnsWeights | null = null;
   if (weighting.weights) {
@@ -445,6 +446,7 @@ export async function syncForwardGroupLinesAfterDefault(group: LineGroupRow, ddn
     mode,
     members: hook.members,
     forceSync: !!options.forceSync,
+    forcePriority: dbBool(group.ddnsPriorityEnabled) && !!options.forcePriority,
     rank: mode === "multi" ? await entryGroupLineRanker(group, hook.members, recordType).catch(() => undefined) : undefined,
     deferNetwork: deferProviderWrite,
     recordEvent: (type, message, memberId) => insertForwardGroupEvent(Number(group.id), memberId ?? null, type, message),
