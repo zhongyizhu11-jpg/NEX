@@ -21,11 +21,14 @@ services:
     build:
       context: ..
       dockerfile: docker/agent/Dockerfile
+      args:
+        FORWARDX_E2E_NGINX_STREAM: "1"
     image: nex-agent-e2e:local
     cap_add: [NET_ADMIN, NET_RAW]
     environment:
       PANEL_URL: http://10.77.0.1:9810
       AGENT_TOKEN: ${ENTRY_TOKEN:-}
+      FORWARDX_INSTALL_NGINX: "true"
     networks:
       lab:
         ipv4_address: 10.77.0.11

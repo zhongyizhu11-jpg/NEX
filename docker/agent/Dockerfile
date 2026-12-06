@@ -9,10 +9,15 @@ ENV DEBIAN_FRONTEND=noninteractive \
     FORWARDX_AGENT_CONTAINER=1 \
     FORWARDX_INSTALL_MIMIC=n
 
+ARG FORWARDX_E2E_NGINX_STREAM=0
+
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       bash ca-certificates curl jq socat iptables nftables iproute2 procps psmisc coreutils openssl \
       conntrack iperf3 tini \
+ && if [ "$FORWARDX_E2E_NGINX_STREAM" = "1" ]; then \
+      apt-get install -y --no-install-recommends nginx libnginx-mod-stream; \
+    fi \
  && rm -rf /var/lib/apt/lists/*
 
 COPY docker/agent/entrypoint.sh /usr/local/sbin/nex-agent-entrypoint
