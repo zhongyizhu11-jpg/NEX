@@ -4,6 +4,10 @@ NEX 面板每个版本的主要变化，新的在上面。括号里是同一版�
 
 完整的发布文件见 [GitHub Releases](https://github.com/zhongyizhu11-jpg/NEX/releases)，升级方法见[升级和备份](https://zhongyizhu11-jpg.github.io/NEX/guide/upgrade-backup)。
 
+## 2.3.565（Agent 2.2.278、FXP 2.2.153）
+
+- 入口组新增「按优先级解析」。每条 DNS 线路按成员顺序选择一台入口，支持故障切换和恢复后自动回切。
+
 ## 2.3.564（Agent 2.2.278、FXP 2.2.153）
 
 - 端口转发或转发链更换引擎后，规则卡显示所引用链路的当前配置。

@@ -94,6 +94,8 @@ export type ForwardGroupInput = {
   peerProbeEnabled?: boolean;
   /** 额外指定的观察主机。不传 = 编辑时不动。 */
   peerObserverHostIds?: number[];
+  /** 入口组按成员优先级发布单个入口。不传 = 编辑时不动。 */
+  ddnsPriorityEnabled?: boolean;
   /** 入口组按服务商的记录权重发布（要先开带宽聚合）。不传 = 编辑时不动。 */
   ddnsWeightEnabled?: boolean;
   autoFailback: boolean;
@@ -324,6 +326,7 @@ async function normalizeForwardGroupInput(input: ForwardGroupInput, userId?: num
     ddnsLineFallback: normalizeDdnsLineFallback(input.ddnsLineFallback),
     peerProbeEnabled: input.peerProbeEnabled !== false,
     peerObserverHostIds: groupMode === "failover" || groupMode === "entry" ? serializePeerObserverHostIds(input.peerObserverHostIds) : null,
+    ddnsPriorityEnabled: groupMode === "entry" && !!input.ddnsPriorityEnabled,
     ddnsWeightEnabled: bandwidthAggregationEnabled && !!input.ddnsWeightEnabled,
     autoFailback: input.autoFailback,
     isEnabled: input.isEnabled,
@@ -363,6 +366,7 @@ export async function updateForwardGroupFromInput(id: number, input: ForwardGrou
   // 外部观察、按权重解析：没传的（老客户端、脚本）保持原样。
   if (input.peerProbeEnabled === undefined) normalized.data.peerProbeEnabled = dbBool(existing.peerProbeEnabled, true);
   if (input.peerObserverHostIds === undefined) normalized.data.peerObserverHostIds = serializePeerObserverHostIds(existing.peerObserverHostIds);
+  if (input.ddnsPriorityEnabled === undefined && normalized.data.groupMode === "entry") normalized.data.ddnsPriorityEnabled = dbBool(existing.ddnsPriorityEnabled);
   if (input.ddnsWeightEnabled === undefined) normalized.data.ddnsWeightEnabled = dbBool(existing.ddnsWeightEnabled) && !!normalized.data.bandwidthAggregationEnabled;
   const desiredEnabled = !!normalized.data.isEnabled;
   const enabledChanged = !!existing.isEnabled !== desiredEnabled;
@@ -386,6 +390,8 @@ export async function updateForwardGroupFromInput(id: number, input: ForwardGrou
     // 按权重解析开关变了也要重新发布一次（带上 / 收掉记录权重）
     group?.ddnsWeightEnabled === true || group?.ddnsWeightEnabled === 1,
   ].join("|");
+  const priorityModeChanged = normalized.data.ddnsPriorityEnabled !== dbBool(existing.ddnsPriorityEnabled);
+  const forceEntryPriority = normalized.data.ddnsPriorityEnabled && (priorityModeChanged || memberPriorityChanged);
   const aggregationChanged = normalized.data.groupMode === "entry"
     && aggregationSignature(existing) !== aggregationSignature(normalized.data);
   // 双栈开关 / 主记录类型变了：副记录要重发（或清掉），不能等成员健康变化才同步
@@ -419,6 +425,7 @@ export async function updateForwardGroupFromInput(id: number, input: ForwardGrou
       await db.replaceForwardGroupMembers(id, normalized.members as any, {
         skipSync: enabledChanged || options.skipMemberSync,
         deferRefresh: options.deferRefresh,
+        forcePriority: forceEntryPriority,
       });
     }
     if (shouldResetChinaHealth) await db.resetForwardGroupChinaHealth(id);
@@ -453,7 +460,11 @@ export async function updateForwardGroupFromInput(id: number, input: ForwardGrou
   if (normalized.data.groupMode === "chain" || normalized.data.groupMode === "port") {
     if (!membersChanged) await db.syncForwardGroupRules(id, { preserveRuntime: true });
   } else if (normalized.data.groupMode === "entry" || normalized.data.groupMode === "exit") {
-    if (!membersChanged) await db.runForwardGroupFailover(id, { manual: true, forceSync: aggregationChanged || dualStackChanged });
+    if (!membersChanged) await db.runForwardGroupFailover(id, {
+      manual: true,
+      forcePriority: forceEntryPriority,
+      forceSync: aggregationChanged || dualStackChanged || priorityModeChanged,
+    });
     if (!membersChanged && entryDomainChanged) {
       await db.refreshForwardGroupReferences(id, { reason: "entry-group-domain-updated" });
     } else if (!membersChanged && exitStrategyChanged) {

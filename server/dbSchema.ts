@@ -733,6 +733,7 @@ const tables: TableDef[] = [
       c("ddnsLineFallback", "varchar", { length: 16, notNull: true, default: "default" }), c("ddnsLineState", "text"),
       // 外部观察（别的机器探成员的入口端口，server/forwardGroups/）：默认开；peerObserverHostIds 是额外指定的观察主机（JSON）。
       c("peerProbeEnabled", "bool", { notNull: true, default: true }), c("peerObserverHostIds", "text"),
+      c("ddnsPriorityEnabled", "bool", { notNull: true, default: false }),
       // 入口组按服务商记录权重发布；ddnsWeightState 是上一次发出去的权重（运行状态）。
       c("ddnsWeightEnabled", "bool", { notNull: true, default: false }), c("ddnsWeightState", "text"),
       c("isEnabled", "bool", { notNull: true, default: true }), c("activeMemberId", "int"), c("lastDdnsValue", "text"),

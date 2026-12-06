@@ -305,6 +305,36 @@ export default function ForwardGroupEditDialog({ open, onOpenChange, ctx }: {
               <div className="space-y-3 rounded-md border border-border/60 p-3">
                 <label className="flex items-center justify-between gap-3">
                   <span className="space-y-1">
+                    <span className="block text-sm font-medium">按优先级解析</span>
+                    <span data-fx-help="" className="block text-xs text-muted-foreground">每条线路只发布一台入口。拖动成员调整优先级，排在最前面的可用机器优先。</span>
+                  </span>
+                  <Checkbox aria-label="按优先级解析" checked={form.ddnsPriorityEnabled} onCheckedChange={(checked) => setForm({ ...form, ddnsPriorityEnabled: checked === true })} />
+                </label>
+                {form.ddnsPriorityEnabled ? (
+                  <div className="space-y-3 border-t border-border/60 pt-3">
+                    <label className="flex items-center justify-between gap-3">
+                      <span className="text-sm">恢复后切回首选</span>
+                      <Checkbox aria-label="恢复后切回" checked={form.autoFailback} onCheckedChange={(checked) => setForm({ ...form, autoFailback: checked === true })} />
+                    </label>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <FormField className="space-y-2">
+                        <Label>异常多久切（秒）</Label>
+                        <Input type="number" min={10} max={3600} value={form.failoverSeconds} onChange={(event) => setForm({ ...form, failoverSeconds: event.target.value })} />
+                      </FormField>
+                      <FormField className="space-y-2">
+                        <Label>恢复多久切回（秒）</Label>
+                        <Input type="number" min={10} max={3600} value={form.recoverSeconds} onChange={(event) => setForm({ ...form, recoverSeconds: event.target.value })} />
+                      </FormField>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            )}
+
+            {form.groupMode === "entry" && !form.ddnsPriorityEnabled && (
+              <div className="space-y-3 rounded-md border border-border/60 p-3">
+                <label className="flex items-center justify-between gap-3">
+                  <span className="space-y-1">
                     <span className="block text-sm font-medium">按带宽排序解析</span>
                     <span data-fx-help="" className="block text-xs text-muted-foreground">
                       入口域名照旧解析出全部健康入口，面板按带宽给它们排先后并显示占用率。

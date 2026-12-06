@@ -156,6 +156,7 @@ export type GroupForm = {
   bandwidthAggregationMinMembers: string;
   /** 分线路解析：线路成员全挂时改用默认线路的健康成员，还是删掉这条线路的记录。 */
   ddnsLineFallback: DdnsLineFallbackMode;
+  ddnsPriorityEnabled: boolean;
   /** 入口组按服务商的记录权重发布（带宽聚合的份额换成权重）。 */
   ddnsWeightEnabled: boolean;
   /** 外部观察：让别的机器探成员对外的入口端口；peerObserverHostIds 是额外指定的观察主机。 */
@@ -200,6 +201,7 @@ const makeDefaultForm = (): GroupForm => ({
   bandwidthAggregationSlots: "8",
   bandwidthAggregationMinMembers: "1",
   ddnsLineFallback: "default",
+  ddnsPriorityEnabled: false,
   ddnsWeightEnabled: false,
   peerProbeEnabled: true,
   peerObserverHostIds: [],
@@ -899,6 +901,7 @@ export function ForwardGroupsContent({
       bandwidthAggregationSlots: String(normalizeAggregationRecordSlots(group.bandwidthAggregationSlots)),
       bandwidthAggregationMinMembers: String(normalizeAggregationMinMembers(group.bandwidthAggregationMinMembers)),
       ddnsLineFallback: normalizeDdnsLineFallback(group.ddnsLineFallback),
+      ddnsPriorityEnabled: !!group.ddnsPriorityEnabled,
       ddnsWeightEnabled: !!group.ddnsWeightEnabled,
       peerProbeEnabled: group.peerProbeEnabled === undefined || group.peerProbeEnabled === null ? true : !!group.peerProbeEnabled,
       peerObserverHostIds: parseObserverHostIds(group.peerObserverHostIds),
@@ -1082,6 +1085,7 @@ export function ForwardGroupsContent({
   // Entry groups running bandwidth aggregation get per-front-VPS uplink and
   // weight columns, so the member table gains two fields.
   const showAggregationColumns = form.groupMode === "entry"
+    && !form.ddnsPriorityEnabled
     && form.bandwidthAggregationEnabled
     && effectiveGroupType === "host";
   const showScheduleColumn = groupModeSupportsMemberSchedule(form.groupMode);
@@ -1110,7 +1114,7 @@ export function ForwardGroupsContent({
   });
   // 入口组「按权重解析」：现在的服务商不支持时置灰并写明原因
   const ddnsWeightSupportQuery = trpc.forwardGroups.ddnsWeightSupport.useQuery(undefined, {
-    enabled: showDialog && form.groupMode === "entry" && form.bandwidthAggregationEnabled,
+    enabled: showDialog && form.groupMode === "entry" && !form.ddnsPriorityEnabled && form.bandwidthAggregationEnabled,
     staleTime: 60_000,
     retry: false,
     refetchOnWindowFocus: false,
@@ -1397,6 +1401,7 @@ export function ForwardGroupsContent({
       bandwidthAggregationSlots: normalizeAggregationRecordSlots(form.bandwidthAggregationSlots),
       bandwidthAggregationMinMembers: normalizeAggregationMinMembers(form.bandwidthAggregationMinMembers),
       ddnsLineFallback: normalizeDdnsLineFallback(form.ddnsLineFallback),
+      ddnsPriorityEnabled: isEntryGroup && form.ddnsPriorityEnabled,
       ddnsWeightEnabled: isEntryGroup && form.bandwidthAggregationEnabled && form.ddnsWeightEnabled,
       peerProbeEnabled: supportsChinaHealth ? form.peerProbeEnabled : true,
       peerObserverHostIds: supportsChinaHealth ? form.peerObserverHostIds : [],

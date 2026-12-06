@@ -132,6 +132,7 @@ const baseSchema = z.object({
   // 都没传（老客户端、脚本）= 新建时外部观察开、其余关，编辑时保持原样。
   peerProbeEnabled: z.boolean().optional(),
   peerObserverHostIds: z.array(z.number().int().positive()).max(8).optional(),
+  ddnsPriorityEnabled: z.boolean().optional(),
   ddnsWeightEnabled: z.boolean().optional(),
   autoFailback: z.boolean().default(true),
   isEnabled: z.boolean().default(true),

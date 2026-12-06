@@ -133,6 +133,37 @@ test("入口组按权重解析：带权重发布、不变不写、改权重只�
     assert.equal(listsOf("A"), 1, "主记录按权重发：列一次");
     assert.equal(listsOf("AAAA"), 1, "副记录上一次就没按权重发：不再去收权重，只按值对账那一次");
 
+    // —— 按优先级解析：由加权记录切成单入口，随后按观察窗口切换和回切。
+    await entryGroup(84, "priority.example.com", true, true);
+    const dnsValues = (type) => records.filter((record) => record.Name === "priority" && record.Type === type).map((record) => record.Value);
+    await groups.runForwardGroupFailover(84);
+    assert.deepEqual(dnsValues("A"), [A, B]);
+    await exec('UPDATE "forward_groups" SET "ddnsPriorityEnabled" = 1 WHERE "id" = 84');
+    await groups.runForwardGroupFailover(84, { forcePriority: true });
+    assert.deepEqual(dnsValues("A"), [A]);
+    assert.deepEqual(dnsValues("AAAA"), ["2001:db8::10"]);
+    assert.equal((await state(84)).ddnsWeightState, null);
+
+    await exec('UPDATE "forward_group_members" SET "healthStatus" = ? WHERE "id" = 841', ["unhealthy"]);
+    await groups.runForwardGroupFailover(84);
+    assert.deepEqual(dnsValues("A"), [A], "故障观察期继续使用首选");
+    await exec('UPDATE "forward_group_members" SET "failureSince" = ? WHERE "id" = 841', [now - 61]);
+    await groups.runForwardGroupFailover(84);
+    assert.deepEqual(dnsValues("A"), [B], "观察期满后切到备用");
+    assert.deepEqual(dnsValues("AAAA"), [], "备用没有 IPv6 时清除副记录");
+
+    await exec('UPDATE "forward_group_members" SET "healthStatus" = ? WHERE "id" = 841', ["healthy"]);
+    await groups.runForwardGroupFailover(84);
+    assert.deepEqual(dnsValues("A"), [B], "恢复观察期继续使用备用");
+    await exec('UPDATE "forward_group_members" SET "healthySince" = ? WHERE "id" = 841', [now - 121]);
+    await exec('UPDATE "forward_groups" SET "autoFailback" = 0 WHERE "id" = 84');
+    await groups.runForwardGroupFailover(84);
+    assert.deepEqual(dnsValues("A"), [B], "关闭回切时继续使用备用");
+    await exec('UPDATE "forward_groups" SET "autoFailback" = 1 WHERE "id" = 84');
+    await groups.runForwardGroupFailover(84);
+    assert.deepEqual(dnsValues("A"), [A], "恢复稳定后回到首选");
+    assert.deepEqual(dnsValues("AAAA"), ["2001:db8::10"]);
+
     // —— 成员全部暂停参与（维护模式）：清空解析。服务商报错时记着的值和权重状态不能丢，抛出去让发布队列重试
     const policy = await import(url("server/hostTrafficPolicy.ts"));
     await entryGroup(83, "empty.example.com", true);
