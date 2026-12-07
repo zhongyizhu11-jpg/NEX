@@ -212,13 +212,19 @@ export async function startRuleSelfTest(rule: Awaited<ReturnType<typeof db.getFo
         && liveExit?.host && liveExit.port > 0 && viaEntryHostId > 0 && hops.length < 3) {
       entryExitTestId = await enqueueEntryExit(viaEntryHostId, liveExit.host, liveExit.port);
     }
-    const tunnelLatencyBaseline = viaActiveExit ? null : await db.getLatestTunnelLatency(Number(tunnel.id));
+    const hasDedicatedEntryProbes = entryExitTests.some(({ testId }) => testId > 0);
+    const tunnelLatencyBaseline = viaActiveExit || hasDedicatedEntryProbes
+      ? null
+      : await db.getLatestTunnelLatency(Number(tunnel.id));
     // Probe only: a measurement must not invalidate a healthy runtime and
     // queue redundant re-applies ahead of the probe it is waiting for.
-    const pushed = await pushTunnelEndpointRefresh(tunnel, "forward-selftest-via-tunnel", {
-      urgent: true,
-      refreshMode: "probe",
-    });
+    // Dedicated entry probes already measure the path this test will use.
+    // Forcing a whole-tunnel round here also clears the periodic hop samples.
+    const pushed = hasDedicatedEntryProbes ? undefined
+      : await pushTunnelEndpointRefresh(tunnel, "forward-selftest-via-tunnel", {
+        urgent: true,
+        refreshMode: "probe",
+      });
     message = JSON.stringify({
       kind: "forward-via-tunnel",
       tunnelId: tunnel.id,

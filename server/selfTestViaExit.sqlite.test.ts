@@ -71,7 +71,7 @@ test("入口 → 在用出口那一段：面板的链路探测优先，没有就
   }), null, "等到点还没回来：这一段没测到");
 });
 
-test("诊断从扛流量的出口测：入口 → 出口那一段用这台的（实时上报 / 现测），不和主出口的链路样本拼", async () => {
+test("诊断从扛流量的出口测：入口 → 出口那一段用这台的（实时上报 / 现测），不和主出口的链路样本拼", async (t) => {
   process.env.DATABASE_TYPE = "sqlite";
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "forwardx-via-exit-"));
   process.env.FORWARDX_LOG_DIR = path.join(directory, "logs");
@@ -155,6 +155,36 @@ test("诊断从扛流量的出口测：入口 → 出口那一段用这台的（
     const third = await db.getForwardTestById((await caller.startSelfTest({ ruleId: 100 })).id) as any;
     assert.equal(third.hostId, 2);
     assert.equal((utils.parseSelfTestMeta(third.requestMessage) as any).viaActiveExit, undefined);
+
+    await t.test("多入口现测不重跑定时探测，出口返回较晚时直接汇总已收到的入口结果", { timeout: 5_000 }, async () => {
+      const { clearHostTcpingRequest, hasHostTcpingRequest } = await import("./agentEvents");
+      clearHostTcpingRequest(1);
+      clearHostTcpingRequest(4);
+      await exec(`INSERT INTO forward_groups (id, name, "groupType", "groupMode", domain, "targetIp", "userId", "isEnabled")
+        VALUES (50, 'entry', 'host', 'entry', 'entry.example.test', '0.0.0.0', 1, 1)`);
+      await exec(`INSERT INTO forward_group_members ("groupId", "memberType", "hostId", priority, "isEnabled")
+        VALUES (50, 'host', 1, 0, 1), (50, 'host', 4, 1, 1)`);
+      await exec(`UPDATE tunnels SET "entryGroupId" = 50 WHERE id = 30`);
+
+      const { id } = await caller.startSelfTest({ ruleId: 100 });
+      const row = await db.getForwardTestById(id);
+      const request = utils.parseSelfTestMeta(row?.requestMessage);
+      assert.ok(row && request?.kind === "forward-via-tunnel");
+      const entrants = request.entryExitTests ?? [];
+      assert.deepEqual(entrants.map(({ entryHostId }) => entryHostId), [1, 4]);
+      assert.equal(hasHostTcpingRequest(1), false);
+      assert.equal(hasHostTcpingRequest(4), false);
+
+      await report(1, { testId: entrants[0].testId, targetReachable: true, latencyMs: 5 });
+      await exec(`UPDATE forward_tests SET "createdAt" = ? WHERE id = ?`, [Math.floor(Date.now() / 1000) - 19, id]);
+      await report(row.hostId, { testId: id, targetReachable: true, latencyMs: 4 });
+      const result = await db.getForwardTestById(id);
+      assert.equal(result?.status, "success");
+      assert.equal(Number(result?.latencyMs), 9);
+      const details = JSON.parse(result?.message || "{}").details;
+      assert.equal(details.find((detail: any) => detail.fromHostId === 1)?.latencyMs, 5);
+      assert.match(details.find((detail: any) => detail.fromHostId === 4)?.message, /未返回探测结果/);
+    });
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }

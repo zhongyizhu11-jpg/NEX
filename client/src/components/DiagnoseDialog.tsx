@@ -45,6 +45,7 @@ export function DiagnoseDialog({
   scope,
   sizeClassName,
   testing,
+  testingNote,
   lastRunAt,
   outcome,
   failureReason,
@@ -64,6 +65,7 @@ export function DiagnoseDialog({
   scope: string;
   sizeClassName?: string;
   testing: boolean;
+  testingNote?: string;
   /** 上一次诊断什么时候（没有就是还没诊断过）。 */
   lastRunAt?: string | number | Date | null;
   outcome?: DiagnoseOutcome | null;
@@ -174,7 +176,7 @@ export function DiagnoseDialog({
           <>
             {children}
 
-            <DiagnoseStatusLine testing={testing} lastRunAt={ranBefore ? lastRunAt : null} outcome={outcome} failureReason={failureReason} latencyNote={latencyNote} />
+            <DiagnoseStatusLine testing={testing} testingNote={testingNote} lastRunAt={ranBefore ? lastRunAt : null} outcome={outcome} failureReason={failureReason} latencyNote={latencyNote} />
 
             <DialogFooter className="gap-2">
               {actions ? <div className="flex flex-wrap items-center gap-2 sm:mr-auto">{actions}</div> : null}
@@ -247,12 +249,14 @@ const OUTCOME_TEXT: Record<DiagnoseOutcome, { text: string; className: string }>
 
 export function DiagnoseStatusLine({
   testing,
+  testingNote,
   lastRunAt,
   outcome,
   failureReason,
   latencyNote,
 }: {
   testing: boolean;
+  testingNote?: string;
   lastRunAt?: string | number | Date | null;
   outcome?: DiagnoseOutcome | null;
   failureReason?: string | null;
@@ -260,7 +264,7 @@ export function DiagnoseStatusLine({
 }) {
   let content: ReactNode;
   if (testing) {
-    content = "正在诊断，结果回来后这里会更新。";
+    content = testingNote || "正在诊断，结果回来后这里会更新。";
   } else if (!lastRunAt) {
     content = "还没有诊断过。";
   } else {
