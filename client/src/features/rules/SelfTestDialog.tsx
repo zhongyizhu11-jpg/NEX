@@ -165,6 +165,7 @@ export default function SelfTestDialog({
       scope="从入口一段段测到目标地址"
       sizeClassName={probeDialogSizeClass}
       testing={isTesting || routeOutdated}
+      testingNote={startMutation.isPending ? undefined : status === "pending" ? "等待 Agent 取走" : status === "running" ? "等待 Agent 返回结果..." : undefined}
       lastRunAt={latest?.updatedAt ?? null}
       outcome={routeOutdated ? null : isSuccess ? "success" : isTimeout ? "timeout" : isFailed ? "failed" : null}
       failureReason={parsedMessage.message}

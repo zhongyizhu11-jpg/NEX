@@ -204,12 +204,16 @@ agentRouter.post("/api/agent/selftest-result", async (req: Request, res: Respons
     const viaExit = meta?.kind === "forward-via-tunnel" && meta.viaActiveExit === true
       && Number(meta.exitHostId || 0) > 0 && Number(meta.exitHostId) !== Number(meta.primaryExitHostId || 0);
     const entryExitTests = meta?.kind === "forward-via-tunnel" ? meta.entryExitTests || [] : [];
+    // Rule probes start together. Count the time already spent probing the
+    // exit target, and still do an immediate read when the shared budget is used.
+    const startedAt = timestampMs(t.createdAt);
+    const elapsedMs = startedAt > 0 ? Math.max(0, Date.now() - startedAt) : 0;
     const entryExitDetails = meta?.kind === "forward-via-tunnel" && entryExitTests.length > 0
       ? await waitViaExitEntries({
         ruleId: Number(t.ruleId),
         exitHostId: Number(meta.exitHostId),
         tests: entryExitTests,
-        waitMs: FORWARD_TUNNEL_LATENCY_WAIT_MS,
+        waitMs: Math.max(0, FORWARD_TUNNEL_LATENCY_WAIT_MS - elapsedMs),
         loadTest: (id) => db.getForwardTestById(id),
       })
       : [];
@@ -227,7 +231,7 @@ agentRouter.post("/api/agent/selftest-result", async (req: Request, res: Respons
         entryHostId: Number(meta.entryHostId || 0),
         exitHostId: Number(meta.exitHostId),
         entryExitTestId: Number(meta.entryExitTestId || 0),
-        waitMs: VIA_EXIT_SEGMENT_WAIT_MS,
+        waitMs: Math.max(0, VIA_EXIT_SEGMENT_WAIT_MS - elapsedMs),
         loadLive: (ruleId) => liveBalanceForRule(ruleId),
         loadPanel: () => tunnelExitLatency(Number(meta.tunnelId || 0), Number(meta.exitHostId)),
         loadTest: (id) => db.getForwardTestById(id),
