@@ -4,6 +4,11 @@ NEX 面板每个版本的主要变化，新的在上面。括号里是同一版�
 
 完整的发布文件见 [GitHub Releases](https://github.com/zhongyizhu11-jpg/NEX/releases)，升级方法见[升级和备份](https://zhongyizhu11-jpg.github.io/NEX/guide/upgrade-backup)。
 
+## 2.3.566（Agent 2.2.278、FXP 2.2.153）
+
+- 重做「网络拓扑」画布。链路展示状态、延迟和实时流量，支持筛选、路径高亮、拖动节点和切换连线样式。
+- 拓扑详情可查看已采集的隧道和转发链延迟趋势，并适配手机底部面板。
+
 ## 2.3.565（Agent 2.2.278、FXP 2.2.153）
 
 - 入口组新增「按优先级解析」。每条 DNS 线路按成员顺序选择一台入口，支持故障切换和恢复后自动回切。

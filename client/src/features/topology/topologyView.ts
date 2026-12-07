@@ -122,3 +122,24 @@ export function topologyStatusCounts(edges: readonly Pick<TopologyEdge, "status"
   for (const edge of edges) counts[edge.status] += 1;
   return counts;
 }
+
+/** 沿同一规则、隧道或组追踪；线路组只高亮匹配的路径。 */
+export function topologyTrace(edges: readonly TopologyEdge[], node?: TopologyNode, selected?: TopologyEdge) {
+  const ruleIds = new Set(node?.ruleIds ?? selected?.ruleIds ?? []);
+  const tunnelIds = new Set(node?.tunnelIds ?? (selected?.tunnelId ? [selected.tunnelId] : []));
+  const groupIds = new Set(node?.groupIds ?? (selected?.groupId ? [selected.groupId] : []));
+  const pathKeys = new Set(selected?.pathKeys);
+  const edgeIds = new Set<string>();
+  const nodeIds = new Set(node ? [node.id] : []);
+  for (const edge of edges) {
+    const sharesResource = edge.ruleIds.some((id) => ruleIds.has(id)) ||
+      (edge.tunnelId !== null && tunnelIds.has(edge.tunnelId)) ||
+      (edge.groupId !== null && groupIds.has(edge.groupId));
+    const sharesPath = pathKeys.size === 0 || edge.kind !== "routePath" || edge.pathKeys.some((key) => pathKeys.has(key));
+    if (edge.id !== selected?.id && edge.from !== node?.id && edge.to !== node?.id && !(sharesResource && sharesPath)) continue;
+    edgeIds.add(edge.id);
+    nodeIds.add(edge.from);
+    nodeIds.add(edge.to);
+  }
+  return { edgeIds, nodeIds };
+}

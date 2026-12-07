@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildNetworkTopology } from "@shared/networkTopology";
-import { filterTopology, parseTopologyFocus, topologyEdgeWidth, topologyFocusHref, topologyFocusSets, topologySearchMatches, TOPOLOGY_EDGE_KINDS } from "./topologyView";
+import { buildNetworkTopology, type TopologyEdge } from "@shared/networkTopology";
+import { filterTopology, parseTopologyFocus, topologyEdgeWidth, topologyFocusHref, topologyFocusSets, topologySearchMatches, topologyTrace, TOPOLOGY_EDGE_KINDS } from "./topologyView";
 
 const graph = buildNetworkTopology({
   hosts: [
@@ -80,4 +80,18 @@ test("手动标注的外部节点：还没连线也留着；关掉「手动标�
   assert.ok(shown.nodes.some((node) => node.id === "manual:1"));
   const hidden = filterTopology(merged, { kinds: new Set(TOPOLOGY_EDGE_KINDS.filter((kind) => kind !== "manual")), showTargets: true });
   assert.equal(hidden.nodes.some((node) => node.id === "manual:1"), false);
+});
+
+test("追踪一条路径时保留经过的节点，并跳过不相关的规则和备用路径", () => {
+  const tunnel = graph.edges.find((edge) => edge.kind === "tunnel")!;
+  const primary: TopologyEdge = { ...tunnel, id: "primary", kind: "routePath", pathKeys: ["main"], ruleIds: [2] };
+  const backup: TopologyEdge = { ...primary, id: "backup", to: "backup-host", pathKeys: ["backup"] };
+  const edges = [...graph.edges.filter((edge) => edge.id !== tunnel.id), primary, backup];
+  const trace = topologyTrace(edges, undefined, primary);
+  assert.ok(trace.edgeIds.has(primary.id));
+  assert.ok(trace.nodeIds.has(primary.from));
+  assert.ok(trace.nodeIds.has(primary.to));
+  assert.ok(trace.nodeIds.has("target:198.51.100.1:443"));
+  assert.equal(trace.edgeIds.has(backup.id), false);
+  assert.equal(trace.nodeIds.has("target:game.example.com:25565"), false);
 });
