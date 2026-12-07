@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Crosshair, ExternalLink, Maximize2, Minus, Network, PenLine, Plus, Search, X, XCircle } from "lucide-react";
+import { Crosshair, ExternalLink, Maximize2, Minus, Move, Network, PenLine, Plus, RefreshCw, RotateCcw, Search, X, XCircle } from "lucide-react";
 import { useLocation, useSearch } from "wouter";
 
 import DataSectionError from "@/components/DataSectionError";
@@ -29,11 +29,13 @@ import {
   type TopologyStatus,
   type TopologyTunnelRef,
 } from "@shared/networkTopology";
-import { TOPOLOGY_KIND_COLORS, TopologyCanvas, type TopologyCanvasHandle } from "@/features/topology/TopologyCanvas";
+import { TOPOLOGY_KIND_COLORS, TopologyCanvas, formatEdgeRate, type TopologyCanvasHandle } from "@/features/topology/TopologyCanvas";
 import { MyLinesSection } from "@/features/links/MyLinesSection";
 import { lineDetailHref } from "@/features/links/lineLinks";
 import { layoutTopology, topologyColumnLabels } from "@/features/topology/topologyLayout";
+import { LinkMetric, MONITOR_STATUS, TopologyLatencyHistory, TopologyLinkCards } from "@/features/topology/TopologyMonitor";
 import { TopologyManualEditor } from "@/features/topology/TopologyManualEditor";
+import "@/features/topology/topologyMonitor.css";
 import {
   TOPOLOGY_EDGE_KINDS,
   filterTopology,
@@ -58,6 +60,19 @@ import {
 */
 
 const KIND_STORAGE_KEY = "forwardx.topology.kinds";
+const LINE_STYLE_STORAGE_KEY = "forwardx.topology.lineStyle";
+const MONITOR_STATUSES: TopologyStatus[] = ["running", "degraded", "failed", "stopped"];
+type NodeOffsets = Record<string, { x: number; y: number }>;
+
+function readNodeOffsets(key: string): NodeOffsets {
+  try {
+    const offsets = JSON.parse(window.localStorage.getItem(key) || "{}");
+    return offsets && typeof offsets === "object" ? offsets : {};
+  } catch {
+    return {};
+  }
+}
+
 const TARGETS_STORAGE_KEY = "forwardx.topology.showTargets";
 /** 两种看法：拓扑图（所有节点画在一张图上）/ 我的线路（每条转发一条链）。记住上次选的。 */
 const VIEW_STORAGE_KEY = "forwardx.topology.view";
@@ -164,13 +179,22 @@ export default function TopologyPage() {
   const [, setLocation] = useLocation();
   const focus = useMemo(() => parseTopologyFocus(search), [search]);
   const [ownerFilter, setOwnerFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<TopologyStatus | null>(null);
+  const [lineStyle, setLineStyle] = useState<"curve" | "elbow">(() => readStoredBool(LINE_STYLE_STORAGE_KEY, false) ? "elbow" : "curve");
+  const [zoom, setZoom] = useState(1);
+  const [editingLayout, setEditingLayout] = useState(false);
+  const layoutKey = `forwardx.topology.positions.${user?.id ?? "guest"}.${ownerFilter}`;
+  const storedOffsets = useMemo(() => readNodeOffsets(layoutKey), [layoutKey]);
+  const [layoutEdit, setLayoutEdit] = useState<{ key: string; offsets: NodeOffsets } | null>(null);
+  const offsets = layoutEdit?.key === layoutKey ? layoutEdit.offsets : storedOffsets;
   const [kinds, setKinds] = useState<Set<TopologyEdgeKind>>(readStoredKinds);
   const [showTargets, setShowTargets] = useState(() => readStoredBool(TARGETS_STORAGE_KEY, true));
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<Selection>(null);
   const canvasRef = useRef<TopologyCanvasHandle | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
-  const [view, setViewState] = useState<TopologyView>(readStoredView);
+  const [view, setViewState] = useState<TopologyView>(() => focus ? "graph" : readStoredView());
   const setView = (next: TopologyView) => {
     setViewState(next);
     setSelection(null);
@@ -187,11 +211,49 @@ export default function TopologyPage() {
   );
   const graph = graphQuery.data as (TopologyGraph & { owners: Array<{ id: number; label: string }> }) | undefined;
 
-  const visible = useMemo(
+  const filtered = useMemo(
     () => (graph ? filterTopology(graph, { kinds, showTargets }) : { nodes: [] as TopologyNode[], edges: [] as TopologyEdge[] }),
     [graph, kinds, showTargets],
   );
-  const layout = useMemo(() => layoutTopology(visible.nodes, visible.edges), [visible]);
+  const visible = useMemo(() => {
+    if (!statusFilter) return filtered;
+    const edges = filtered.edges.filter((edge) => edge.status === statusFilter);
+    const nodeIds = new Set(edges.flatMap((edge) => [edge.from, edge.to]));
+    return { edges, nodes: filtered.nodes.filter((node) => nodeIds.has(node.id)) };
+  }, [filtered, statusFilter]);
+  const alignedLayout = useMemo(() => layoutTopology(visible.nodes, visible.edges, {
+    nodeWidth: 180, nodeHeight: 53, columnGap: 113, rowGap: 27, margin: 24,
+  }), [visible]);
+  const layout = useMemo(() => {
+    const clampPosition = (value: number, max: number) => Math.max(0, Math.min(value, max));
+    const nodes = new Map([...alignedLayout.nodes].map(([id, box]) => {
+      const offset = offsets[id];
+      return [id, Number.isFinite(offset?.x) && Number.isFinite(offset?.y) ? {
+        ...box,
+        x: clampPosition(box.x + offset.x, alignedLayout.width - box.width),
+        y: clampPosition(box.y + offset.y, alignedLayout.height - box.height),
+      } : box] as const;
+    }));
+    return { ...alignedLayout, nodes };
+  }, [alignedLayout, offsets]);
+
+  const moveNode = (id: string, x: number, y: number, commit: boolean) => {
+    const box = alignedLayout.nodes.get(id);
+    if (!box) return;
+    const snap = (value: number) => Math.round(value / 12) * 12;
+    const boundedX = Math.max(0, Math.min(alignedLayout.width - box.width, commit ? snap(x) : x));
+    const boundedY = Math.max(0, Math.min(alignedLayout.height - box.height, commit ? snap(y) : y));
+    setLayoutEdit((current) => {
+      const next = { ...(current?.key === layoutKey ? current.offsets : storedOffsets), [id]: { x: boundedX - box.x, y: boundedY - box.y } };
+      if (commit) store(layoutKey, JSON.stringify(next));
+      return { key: layoutKey, offsets: next };
+    });
+  };
+  const resetLayout = () => {
+    setLayoutEdit({ key: layoutKey, offsets: {} });
+    store(layoutKey, "{}");
+    canvasRef.current?.fit("readable");
+  };
   const nodeById = useMemo(() => new Map(visible.nodes.map((node) => [node.id, node])), [visible.nodes]);
   const columnLabels = useMemo(
     () => topologyColumnLabels(layout.layers, (id) => nodeById.get(id) || { kind: "host" }),
@@ -210,12 +272,18 @@ export default function TopologyPage() {
     const edgeIds = new Set(visible.edges.filter((edge) => searchMatches.has(edge.from) || searchMatches.has(edge.to)).map((edge) => edge.id));
     return { nodeIds: searchMatches, edgeIds };
   }, [focusSets, searchMatches, visible.edges]);
-  const counts = useMemo(() => topologyStatusCounts(visible.edges), [visible.edges]);
+  const counts = useMemo(() => topologyStatusCounts(filtered.edges), [filtered.edges]);
 
   // 聚焦的东西换了：放大到合适位置交给画布（重新适应窗口）。
+  const focusType = focus?.type;
+  const focusId = focus?.id;
   useEffect(() => {
+    if (focusType) {
+      setViewState("graph");
+      setStatusFilter(null);
+    }
     canvasRef.current?.fit("readable");
-  }, [focus?.type, focus?.id]);
+  }, [focusType, focusId]);
 
   const setFocus = (next: TopologyFocus) => {
     setLocation(topologyFocusHref(next), { replace: true });
@@ -257,6 +325,12 @@ export default function TopologyPage() {
 
   const navigate = (href: string) => setLocation(href);
 
+  const historySource = selectedEdge?.tunnelId && tunnelById.has(selectedEdge.tunnelId)
+    ? { type: "tunnel" as const, id: selectedEdge.tunnelId }
+    : selectedEdge?.groupId && groupById.get(selectedEdge.groupId)?.groupMode === "chain"
+      ? { type: "chain" as const, id: selectedEdge.groupId }
+      : null;
+
   const panel = selectedNode || selectedEdge ? (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden" data-testid="topology-panel">
       <div className="flex shrink-0 items-start justify-between gap-2 px-2">
@@ -290,6 +364,14 @@ export default function TopologyPage() {
         </Button>
       </div>
       <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain pb-2">
+        {selectedEdge ? (
+          <dl className="topology-edge-metrics mx-2 grid grid-cols-3 gap-2 rounded-lg border border-border p-2.5" data-status={selectedEdge.status}>
+            <LinkMetric label="状态" value={MONITOR_STATUS[selectedEdge.status]} emphasize />
+            <LinkMetric label="当前延迟" value={selectedEdge.latencyMs == null ? "—" : `${Math.round(selectedEdge.latencyMs)} ms`} />
+            <LinkMetric label="实时流量" value={selectedEdge.rateBps == null ? "—" : formatEdgeRate(selectedEdge.rateBps)} />
+          </dl>
+        ) : null}
+        {historySource ? <TopologyLatencyHistory key={`${historySource.type}:${historySource.id}`} source={historySource} /> : null}
         {panelRuleIds.length > 0 ? (
           <PanelSection title={`转发规则 · ${panelRuleIds.length}`}>
             {panelRuleIds.map((id) => ruleById.get(id)).filter((rule): rule is TopologyRuleRef => !!rule).map((rule) => (
@@ -352,11 +434,10 @@ export default function TopologyPage() {
   const owners = graph?.owners || [];
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4" data-topology-monitor="">
       <WorkspaceHeader
         title="网络拓扑"
-        description="入口 → 中转 → 出口 / 落地 → 目标。滚轮缩放、拖动平移，点节点或连线看哪些规则、隧道、转发链在用它。"
-        status={view === "graph" && graph ? `${visible.nodes.length} 个节点 · ${visible.edges.length} 条连线${counts.failed + counts.degraded > 0 ? ` · ${counts.failed + counts.degraded} 条异常` : ""}` : undefined}
+        description="查看从入口到目标的链路、延迟和实时流量。"
       />
 
       <div className="inline-flex h-9 w-full items-center gap-0.5 self-start rounded-md bg-[var(--fx-l3-control-fill)] p-[3px] sm:w-auto" role="tablist" aria-label="怎么看" data-testid="topology-view-switch">
@@ -400,6 +481,25 @@ export default function TopologyPage() {
       <>
 
       <div className="flex flex-col gap-2" data-testid="topology-toolbar">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="按链路状态筛选">
+            {MONITOR_STATUSES.map((status) => (
+              <button key={status} type="button" data-status={status} className="topology-status-filter" aria-pressed={statusFilter === status} onClick={() => {
+                setStatusFilter((current) => current === status ? null : status);
+                setSelection(null);
+              }}>
+                <span className="topology-state" data-status={status}>{MONITOR_STATUS[status]}</span>
+                <strong className="font-mono text-xs tabular-nums">{graph ? counts[status] : "—"}</strong>
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            {graphQuery.dataUpdatedAt ? <span className="tabular-nums">更新于 {new Date(graphQuery.dataUpdatedAt).toLocaleTimeString()}</span> : null}
+            <Button variant="outline" size="sm" className="h-8" disabled={graphQuery.isFetching} onClick={() => void graphQuery.refetch()}>
+              <RefreshCw className={cn("h-3.5 w-3.5", graphQuery.isFetching && "motion-safe:animate-spin")} />刷新
+            </Button>
+          </div>
+        </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -418,7 +518,7 @@ export default function TopologyPage() {
           </div>
           <div className="flex items-center gap-3">
             {isAdmin ? (
-              <Select value={ownerFilter} onValueChange={(value) => { setOwnerFilter(value); setSelection(null); }}>
+              <Select value={ownerFilter} onValueChange={(value) => { setOwnerFilter(value); setSelection(null); setEditingLayout(false); }}>
                 <SelectTrigger aria-label="按用户筛选" className="h-8 w-full text-xs sm:w-[170px]">
                   <SelectValue placeholder="全部用户" />
                 </SelectTrigger>
@@ -467,8 +567,29 @@ export default function TopologyPage() {
         ) : null}
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3 lg:flex-row">
-        <div className="relative min-w-0 flex-1 overflow-hidden rounded-[var(--fx-radius-card,12px)] border border-border bg-[var(--fx-l1-surface,var(--color-card))]">
+      <div className="relative min-w-0">
+        <div ref={stageRef} className="topology-stage overflow-hidden rounded-xl border border-border" data-testid="topology-stage">
+          {visible.nodes.length > 0 ? (
+            <div className="topology-stage-tools flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+              <span className="font-mono text-xs tabular-nums">{visible.nodes.length} 节点 · {visible.edges.length} 连线</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <div className="topology-segment" role="group" aria-label="连线样式">
+                  {([["curve", "平滑曲线"], ["elbow", "直角折线"]] as const).map(([style, label]) => (
+                    <button type="button" key={style} aria-pressed={lineStyle === style} onClick={() => {
+                      setLineStyle(style);
+                      store(LINE_STYLE_STORAGE_KEY, style === "elbow" ? "1" : "0");
+                    }}>{label}</button>
+                  ))}
+                </div>
+                <button type="button" className="topology-stage-button" aria-pressed={editingLayout} onClick={() => setEditingLayout((value) => !value)}>
+                  <Move className="h-3.5 w-3.5" />{editingLayout ? "完成布局" : "拖拽布局"}
+                </button>
+                {editingLayout || Object.keys(offsets).length > 0 ? (
+                  <button type="button" className="topology-stage-button" onClick={resetLayout}><RotateCcw className="h-3.5 w-3.5" />自动排版</button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
           {graphQuery.isError && !graph ? (
             <DataSectionError label="网络拓扑" error={graphQuery.error} onRetry={() => graphQuery.refetch()} retrying={graphQuery.isFetching} />
           ) : !graph ? (
@@ -477,16 +598,21 @@ export default function TopologyPage() {
             <EmptyState
               icon={<Network className="h-6 w-6" />}
               title="还没有可画的链路"
-              description={graph.nodes.length > 0 ? "当前筛选把连线都藏起来了，打开几种连线试试。" : "建好转发规则、隧道或转发链以后，这里会按入口到目标画出来。"}
+              description={graph.nodes.length > 0 ? "当前筛选下没有可显示的连线。" : "建好转发规则、隧道或转发链以后，这里会按入口到目标画出来。"}
               className="min-h-[50svh]"
             />
           ) : (
-            <>
+            <div className="relative">
               <TopologyCanvas
                 ref={canvasRef}
                 nodes={visible.nodes}
                 edges={visible.edges}
                 layout={layout}
+                monitor
+                lineStyle={lineStyle}
+                onScaleChange={setZoom}
+                onMoveNode={editingLayout ? moveNode : undefined}
+                topInset={29}
                 columnLabels={columnLabels}
                 highlight={highlight}
                 selectedId={selection?.id || null}
@@ -494,31 +620,41 @@ export default function TopologyPage() {
                 onSelectNode={(node) => setSelection({ type: "node", id: node.id })}
                 onSelectEdge={(edge) => setSelection({ type: "edge", id: edge.id })}
                 onClearSelection={() => setSelection(null)}
-                className="h-[62svh] min-h-[360px] w-full lg:h-[calc(100svh-17rem)]"
+                className="h-[56svh] min-h-[330px] w-full lg:h-[min(58svh,640px)]"
               />
-              <div className="absolute right-2 top-2 flex flex-col gap-1">
-                <Button type="button" variant="outline" size="icon" className="h-8 w-8 bg-card" aria-label="放大" onClick={() => canvasRef.current?.zoomBy(1.25)}><Plus className="h-4 w-4" /></Button>
-                <Button type="button" variant="outline" size="icon" className="h-8 w-8 bg-card" aria-label="缩小" onClick={() => canvasRef.current?.zoomBy(0.8)}><Minus className="h-4 w-4" /></Button>
-                <Button type="button" variant="outline" size="icon" className="h-8 w-8 bg-card" aria-label="适应窗口" title="适应窗口" onClick={() => canvasRef.current?.fit()}><Maximize2 className="h-4 w-4" /></Button>
+              <div className="topology-stage-zoom absolute bottom-3 right-3 flex items-center gap-0.5 rounded-lg border p-1">
+                <button type="button" className="topology-stage-button" aria-label="缩小" onClick={() => canvasRef.current?.zoomBy(0.8)}><Minus className="h-4 w-4" /></button>
+                <span className="w-11 text-center font-mono text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
+                <button type="button" className="topology-stage-button" aria-label="放大" onClick={() => canvasRef.current?.zoomBy(1.25)}><Plus className="h-4 w-4" /></button>
+                <button type="button" className="topology-stage-button" aria-label="适应窗口" title="适应窗口" onClick={() => canvasRef.current?.fit()}><Maximize2 className="h-4 w-4" /></button>
               </div>
-            </>
+              {panel && !isMobile ? (
+                <aside aria-label="拓扑详情" className="topology-monitor-detail absolute inset-y-0 right-0 z-20 flex w-[min(100%,23rem)] flex-col border-l border-border bg-card p-3 shadow-xl">
+                  {panel}
+                </aside>
+              ) : null}
+            </div>
           )}
           {graph && visible.nodes.length > 0 ? (
-            <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border px-3 py-1.5 text-[11px] text-muted-foreground" data-testid="topology-legend">
-              <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-[#0284c7]" />入口</span>
-              <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-[#7c3aed]" />中转</span>
-              <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-[#d97706]" />出口</span>
-              <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-[#059669]" />落地</span>
-              <span>虚线 = 已停用 · 细虚线 = 线路组备用路径 · 青色长虚线 = 手动标注（只是展示）· 流动 = 此刻有流量 · 红 = 异常 · 橙 = 部分异常 · 越粗规则越多</span>
+            <div className="topology-stage-tools flex flex-wrap gap-x-4 gap-y-1 border-t px-3 py-2 text-[11px]" data-testid="topology-legend">
+              <span className="topology-state" data-status="running">正常</span>
+              <span className="topology-state" data-status="degraded">告警</span>
+              <span className="topology-state" data-status="failed">异常</span>
+              <span>细虚线 · 备用</span><span>长虚线 · 手动标注</span><span>流动光点 · 有流量</span>
             </div>
           ) : null}
         </div>
-        {panel && !isMobile ? (
-          <aside className="flex w-full shrink-0 flex-col rounded-[var(--fx-radius-card,12px)] border border-border bg-card p-2 lg:max-h-[calc(100svh-17rem)] lg:w-80 lg:overflow-hidden">
-            {panel}
-          </aside>
-        ) : null}
       </div>
+      <TopologyLinkCards
+        edges={visible.edges}
+        nodes={nodeById}
+        selectedId={selectedEdge?.id}
+        onSelect={(edge) => {
+          const open = selectedEdge?.id !== edge.id;
+          setSelection(open ? { type: "edge", id: edge.id } : null);
+          if (open && !isMobile) stageRef.current?.scrollIntoView({ block: "nearest" });
+        }}
+      />
 
       {panel && isMobile ? (
         <div

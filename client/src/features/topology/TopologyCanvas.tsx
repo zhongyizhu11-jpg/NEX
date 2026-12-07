@@ -1,9 +1,11 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+
+import { Globe2, Network, RadioTower, Server, Waypoints } from "lucide-react";
 
 import { countryFlagLabel } from "@/lib/flagEmojiSupport";
 import { TOPOLOGY_EDGE_KIND_LABELS, TOPOLOGY_STATUS_LABELS, type TopologyEdge, type TopologyNode } from "@shared/networkTopology";
 import type { TopologyLayout } from "./topologyLayout";
-import { topologyEdgeWidth, topologyNodeTone, topologyRoleText } from "./topologyView";
+import { topologyEdgeWidth, topologyNodeTone, topologyRoleText, topologyTrace } from "./topologyView";
 
 /*
   拓扑图的画布：内联 SVG，滚轮缩放、拖动平移（手机上单指拖、双指捏合），一个「适应窗口」。
@@ -96,6 +98,10 @@ export type TopologyCanvasProps = {
   onSelectEdge: (edge: TopologyEdge) => void;
   onClearSelection: () => void;
   className?: string;
+  monitor?: boolean;
+  lineStyle?: "curve" | "elbow";
+  onScaleChange?: (scale: number) => void;
+  onMoveNode?: (id: string, x: number, y: number, commit: boolean) => void;
   /** 节点第二行写什么；不给就写角色（入口 · 中转 / 落地入站 / 外部目标…），和拓扑图一样。 */
   nodeCaption?: (node: TopologyNode) => string;
   /** 紧凑：字小一号、边距收窄，配窄格子用（手机上的「我的线路」）。 */
@@ -156,12 +162,17 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
   onSelectEdge,
   onClearSelection,
   className,
+  monitor = false,
+  lineStyle = "curve",
+  onScaleChange,
+  onMoveNode,
   nodeCaption = topologyRoleText,
   compact = false,
   minReadableScale = 0.6,
   topInset = 0,
   touchAction = "none",
 }, ref) {
+  const markerPrefix = useId();
   const nodeText = compact ? NODE_TEXT.compact : NODE_TEXT.normal;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -170,6 +181,11 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{ startX: number; startY: number; origin: Transform; dragged: boolean; pinchDistance?: number; pinchCenter?: { x: number; y: number } } | null>(null);
   const suppressClick = useRef(false);
+  const draggingNode = useRef<{ id: string; x: number; y: number; nextX: number; nextY: number } | null>(null);
+
+  useEffect(() => {
+    onScaleChange?.(transform.k);
+  }, [onScaleChange, transform.k]);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -258,8 +274,12 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
     pointers.current.set(event.pointerId, point);
     suppressClick.current = false;
     if (pointers.current.size === 1) {
+      const id = (event.target as Element).closest("[data-node-id]")?.getAttribute("data-node-id");
+      const box = id && onMoveNode ? layout.nodes.get(id) : undefined;
+      draggingNode.current = box ? { id: box.id, x: box.x, y: box.y, nextX: box.x, nextY: box.y } : null;
       gesture.current = { startX: point.x, startY: point.y, origin: transform, dragged: false };
     } else if (pointers.current.size === 2) {
+      finishNodeDrag();
       const [a, b] = Array.from(pointers.current.values());
       gesture.current = {
         startX: point.x,
@@ -306,10 +326,24 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
         // 有的浏览器在指针已经离开时不让捕获，拖动照样能用。
       }
     }
+    const drag = draggingNode.current;
+    if (drag && onMoveNode) {
+      drag.nextX = drag.x + dx / current.origin.k;
+      drag.nextY = drag.y + dy / current.origin.k;
+      onMoveNode(drag.id, drag.nextX, drag.nextY, false);
+      return;
+    }
     setTransform({ ...current.origin, x: current.origin.x + dx, y: current.origin.y + dy });
   };
 
+  const finishNodeDrag = () => {
+    const drag = draggingNode.current;
+    if (drag && (drag.x !== drag.nextX || drag.y !== drag.nextY)) onMoveNode?.(drag.id, drag.nextX, drag.nextY, true);
+    draggingNode.current = null;
+  };
+
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    finishNodeDrag();
     pointers.current.delete(event.pointerId);
     if (pointers.current.size === 0) {
       gesture.current = null;
@@ -337,15 +371,18 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
         const target = layout.nodes.get(edge.to);
         if (!source || !target) return;
         const offset = (index - (list.length - 1) / 2) * 7;
-        if (target.layer > source.layer) {
+        if (target.x >= source.x + source.width + 12) {
           const x1 = source.x + source.width;
           const y1 = source.y + source.height / 2 + offset;
           const x2 = target.x;
           const y2 = target.y + target.height / 2 + offset;
           const bend = Math.max(36, (x2 - x1) * 0.45);
+          const centerX = (x1 + x2) / 2;
           result.push({
             edge,
-            d: `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`,
+            d: lineStyle === "elbow"
+              ? `M ${x1} ${y1} H ${centerX} V ${y2} H ${x2}`
+              : `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`,
             mid: { x: (x1 + x2) / 2, y: (y1 + y2) / 2 },
           });
         } else {
@@ -364,14 +401,20 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
       });
     }
     return result;
-  }, [edges, layout]);
+  }, [edges, layout, lineStyle]);
 
   const markerColors = useMemo(() => Array.from(new Set(edges.map(topologyEdgeColor))).sort(), [edges]);
-  const markerId = (color: string) => `topo-arrow-${markerColors.indexOf(color)}`;
+  const markerId = (color: string) => `${markerPrefix}-topo-arrow-${markerColors.indexOf(color)}`;
 
   const hoverNode = hover?.kind === "node" ? nodeById.get(hover.id) : undefined;
   const hoverEdge = hover?.kind === "edge" ? edges.find((edge) => edge.id === hover.id) : undefined;
-  const dimmed = (id: string, type: "node" | "edge") => !!highlight && !(type === "node" ? highlight.nodeIds.has(id) : highlight.edgeIds.has(id));
+  const trace = useMemo(() => {
+    if (!monitor || highlight) return null;
+    const id = hover?.id ?? selectedId;
+    return id ? topologyTrace(edges, nodeById.get(id), edges.find((edge) => edge.id === id)) : null;
+  }, [monitor, highlight, hover?.id, selectedId, edges, nodeById]);
+  const emphasized = highlight || trace;
+  const dimmed = (id: string, type: "node" | "edge") => !!emphasized && !(type === "node" ? emphasized.nodeIds.has(id) : emphasized.edgeIds.has(id));
 
   return (
     <div
@@ -390,9 +433,10 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
         }
         if (event.target === event.currentTarget || (event.target as Element).tagName === "svg") onClearSelection();
       }}
+      data-monitor-canvas={monitor ? "" : undefined}
       data-testid="topology-canvas"
     >
-      <svg width={size.width} height={size.height} role="img" aria-label="网络拓扑图" className="block">
+      <svg width={size.width} height={size.height} role={monitor ? "group" : "img"} aria-label="网络拓扑图" className="block">
         <defs>
           {markerColors.map((color) => (
             <marker key={color} id={markerId(color)} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -407,10 +451,13 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
             const faded = dimmed(edge.id, "edge");
             const standby = edge.activePath === false;
             const flowing = edgeFlowing(edge);
-            const badge = transform.k >= 0.55 && !standby ? topologyEdgeBadge(edge) : null;
+            const metric = topologyEdgeBadge(edge);
+            const badge = transform.k >= 0.55 && !standby && (!monitor || !faded)
+              ? monitor && edge.latencyMs != null && flowing ? `${metric} · ${formatEdgeRate(edge.rateBps!)}` : metric
+              : null;
             const badgeWidth = badge ? badge.length * nodeText.badgeChar + nodeText.badgePad : 0;
             return (
-              <g key={edge.id} data-edge-id={edge.id} data-flowing={flowing ? "" : undefined} data-standby={standby ? "" : undefined} opacity={faded ? 0.12 : edge.status === "stopped" ? 0.5 : standby ? 0.55 : 1}>
+              <g key={edge.id} data-edge-status={edge.status} data-edge-id={edge.id} data-flowing={flowing ? "" : undefined} data-standby={standby ? "" : undefined} opacity={faded ? 0.12 : edge.status === "stopped" ? 0.5 : standby ? 0.55 : 1}>
                 <path
                   d={d}
                   fill="none"
@@ -435,8 +482,8 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
                 <path
                   d={d}
                   fill="none"
-                  stroke={color}
-                  strokeWidth={(standby ? 1.2 : topologyEdgeWidth(edge.ruleIds.length)) + (selected ? 1.5 : 0)}
+                  stroke={monitor && edge.status === "running" && !selected ? "var(--topology-line)" : color}
+                  strokeWidth={(standby ? 1.2 : monitor ? Math.min(3.5, topologyEdgeWidth(edge.ruleIds.length) * 0.62) : topologyEdgeWidth(edge.ruleIds.length)) + (selected ? 1.5 : 0)}
                   strokeDasharray={edgeDash(edge)}
                   strokeLinecap="round"
                   markerEnd={`url(#${markerId(color)})`}
@@ -444,12 +491,12 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
                 />
                 {flowing ? (
                   // 流动的小段叠在线上：这是「此刻有流量」，不是状态。少动效模式下停住（CSS）。
-                  <path d={d} fill="none" stroke="var(--color-card)" strokeWidth={Math.max(1.2, topologyEdgeWidth(edge.ruleIds.length) - 1.2)} strokeDasharray="3 11" strokeLinecap="round" className="topo-flow" pointerEvents="none" opacity={0.9} />
+                  <path d={d} fill="none" stroke={monitor ? "var(--topology-good)" : "var(--color-card)"} strokeWidth={monitor ? 2.2 : Math.max(1.2, topologyEdgeWidth(edge.ruleIds.length) - 1.2)} strokeDasharray={monitor ? "2 26" : "3 11"} strokeLinecap="round" className="topo-flow" pointerEvents="none" opacity={0.9} />
                 ) : null}
                 {badge ? (
                   <g transform={`translate(${mid.x - badgeWidth / 2} ${mid.y - 9})`} pointerEvents="none">
                     <rect width={badgeWidth} height={18} rx={9} fill="var(--color-card)" stroke={color} strokeOpacity={0.55} strokeWidth={1} />
-                    <text x={badgeWidth / 2} y={compact ? 12 : 12.5} textAnchor="middle" fontSize={nodeText.badgeFont} fontWeight={600} fontFamily="var(--fx-font-mono)" className="fill-foreground">{badge}</text>
+                    <text x={badgeWidth / 2} y={compact ? 12 : 12.5} textAnchor="middle" fontSize={nodeText.badgeFont} fontWeight={600} fontFamily="var(--fx-font-mono)" className={monitor ? "topology-badge-value" : "fill-foreground"}>{badge}</text>
                   </g>
                 ) : null}
               </g>
@@ -461,14 +508,24 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
             const tone = TOPOLOGY_TONE_COLORS[topologyNodeTone(node)];
             const selected = selectedId === node.id;
             const flag = node.country ? countryFlagLabel(node.country) : "";
+            const NodeIcon = node.kind === "group" ? Network : node.kind === "target" ? Globe2 : node.kind === "inbound" ? RadioTower : node.kind === "external" ? Waypoints : Server;
+            const textX = monitor ? 43 : nodeText.x;
             const statusColor = node.online === null ? null : node.online ? "var(--fx-healthy)" : "var(--fx-down)";
             return (
               <g
                 key={node.id}
                 data-node-id={node.id}
+                role={monitor ? "button" : undefined}
+                tabIndex={monitor ? 0 : undefined}
+                aria-label={monitor ? node.label : undefined}
+                onKeyDown={monitor ? (event) => {
+                  if (event.key !== "Enter" && event.key !== " ") return;
+                  event.preventDefault();
+                  onSelectNode(node);
+                } : undefined}
                 transform={`translate(${box.x} ${box.y})`}
                 opacity={dimmed(node.id, "node") ? 0.22 : 1}
-                style={{ cursor: "pointer" }}
+                style={{ cursor: onMoveNode ? "move" : "pointer" }}
                 onPointerEnter={(event) => {
                   if (gesture.current?.dragged) return;
                   const point = localPoint(event);
@@ -487,26 +544,32 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
                 <rect
                   width={box.width}
                   height={box.height}
-                  rx={node.kind === "target" ? 24 : 10}
+                  rx={monitor ? 9 : node.kind === "target" ? 24 : 10}
+                  className={monitor ? "topology-monitor-node" : undefined}
                   fill="var(--color-card)"
                   stroke={selected ? "var(--color-primary)" : tone}
                   strokeWidth={selected ? 2.4 : 1.2}
                   strokeDasharray={node.masked ? "4 3" : undefined}
                 />
-                <rect x={0} y={0} width={5} height={box.height} rx={2.5} fill={tone} opacity={node.kind === "target" ? 0 : 1} />
+                {monitor ? (
+                  <g aria-hidden="true">
+                    <rect x={10} y={(box.height - 25) / 2} width={25} height={25} rx={6} fill={tone} fillOpacity={0.13} stroke={tone} strokeOpacity={0.36} />
+                    <NodeIcon x={15} y={(box.height - 15) / 2} size={15} color={tone} />
+                  </g>
+                ) : <rect x={0} y={0} width={5} height={box.height} rx={2.5} fill={tone} opacity={node.kind === "target" ? 0 : 1} />}
                 {statusColor ? <circle cx={box.width - nodeText.x + 3} cy={nodeText.dotY} r={nodeText.dotR} fill={statusColor} /> : null}
-                <text x={nodeText.x} y={nodeText.labelY} fontSize={nodeText.label} fontWeight={600} className="fill-foreground">
-                  {flag && flag.length <= 4 ? `${flag} ` : ""}{fitNodeText(node.label, box.width - nodeText.labelPad + (statusColor ? 0 : nodeText.dotRoom) - (flag && flag.length <= 4 ? nodeText.flag : 0), nodeText.label)}
+                <text x={textX} y={nodeText.labelY + (monitor ? 3 : 0)} fontSize={nodeText.label} fontWeight={600} className="fill-foreground">
+                  {flag && flag.length <= 4 ? `${flag} ` : ""}{fitNodeText(node.label, box.width - nodeText.labelPad - (textX - nodeText.x) + (statusColor ? 0 : nodeText.dotRoom) - (flag && flag.length <= 4 ? nodeText.flag : 0), nodeText.label)}
                 </text>
-                <text x={nodeText.x} y={nodeText.captionY} fontSize={nodeText.caption} className="fill-muted-foreground">
-                  {fitNodeText(nodeCaption(node), box.width - nodeText.captionPad, nodeText.caption)}
+                <text x={textX} y={nodeText.captionY + (monitor ? 2 : 0)} fontSize={nodeText.caption} className="fill-muted-foreground">
+                  {fitNodeText(nodeCaption(node), box.width - nodeText.captionPad - (textX - nodeText.x), nodeText.caption)}
                 </text>
               </g>
             );
           })}
         </g>
         {/* 列标题钉在画布顶上（跟着横向平移和缩放，不跟着上下拖走）；留了顶边就垫一层底色，图往上拖时节点从标题下面过，不叠字 */}
-        {topInset > 0 ? <rect x={0} y={0} width={size.width} height={topInset} fill="var(--color-card)" opacity={0.92} pointerEvents="none" /> : null}
+        {topInset > 0 ? <rect x={0} y={0} width={size.width} height={topInset} fill={monitor ? "var(--topology-bg)" : "var(--color-card)"} opacity={0.92} pointerEvents="none" /> : null}
         {columnLabels.map((label, index) => {
           const column = layout.layers[index] || [];
           const first = column.length > 0 ? layout.nodes.get(column[0]) : undefined;
@@ -514,7 +577,7 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
           const x = transform.x + (first.x + layout.nodeWidth / 2) * transform.k;
           if (x < -40 || x > size.width + 40) return null;
           return (
-            <text key={`column-${index}`} x={x} y={16} textAnchor="middle" className="fill-muted-foreground" fontSize={11} fontWeight={600} pointerEvents="none">
+            <text key={`column-${index}`} x={x} y={monitor ? 19 : 16} textAnchor="middle" className="fill-muted-foreground" fontSize={11} fontWeight={600} pointerEvents="none">
               {label}
             </text>
           );
