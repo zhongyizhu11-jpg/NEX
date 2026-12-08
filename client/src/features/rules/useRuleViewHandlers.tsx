@@ -6,6 +6,7 @@ import { type Dispatch, type SetStateAction } from "react";
 
 export type UseRuleViewHandlersContext = {
   setViewMode: Dispatch<SetStateAction<RuleViewMode>>;
+  hive: boolean;
   setRuleCardSize: Dispatch<SetStateAction<RuleCardSize>>;
   effectiveViewMode: RuleViewMode;
   effectiveRuleCardSize: RuleCardSize;
@@ -36,10 +37,10 @@ export type UseRuleViewHandlersResult = {
 };
 
 export function useRuleViewHandlers(ctx: UseRuleViewHandlersContext): UseRuleViewHandlersResult {
-  const { setViewMode, setRuleCardSize, effectiveViewMode, effectiveRuleCardSize, setRuleCategory, filterResource, setFilterResource, filterResourceStorageKey, setRuleResourceMenuType, setFilterUser, filterUserStorageKey, setRuleResourceMenuOpen, setRuleSearchQuery, handlePersonalGroupFilterChange, user, setRulePageSize, setRuleGroupCollapsed } = ctx;
+  const { setViewMode, hive, setRuleCardSize, effectiveViewMode, effectiveRuleCardSize, setRuleCategory, filterResource, setFilterResource, filterResourceStorageKey, setRuleResourceMenuType, setFilterUser, filterUserStorageKey, setRuleResourceMenuOpen, setRuleSearchQuery, handlePersonalGroupFilterChange, user, setRulePageSize, setRuleGroupCollapsed } = ctx;
   const handleViewModeChange = (nextViewMode: RuleViewMode) => {
     setViewMode(nextViewMode);
-    storeRuleViewMode(nextViewMode);
+    storeRuleViewMode(nextViewMode, hive);
   };
 
   const handleDisplayModeChange = (nextMode: RuleDisplayMode) => {

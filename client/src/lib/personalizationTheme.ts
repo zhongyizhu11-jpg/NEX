@@ -184,7 +184,7 @@ export const UI_THEME_OVERRIDE_STORAGE_KEY = "forwardx-ui-theme-override";
 export const UI_THEME_OVERRIDE_EVENT = "fx-ui-theme-override";
 
 /*
-  主题安全模式：地址带上 ?themeSafe=1，这个浏览器标签页里不挂任何主题包，只认内置的三套。
+  主题安全模式：地址带上 ?themeSafe=1，这个浏览器标签页里不挂任何主题包，只认内置主题。
   主题包是别人写的样式，写坏了可能把按钮都藏起来；站点默认又是存在服务端的，清本地存储没用。
   进了安全模式就能照常进设置页把它换掉或卸载。记在 sessionStorage：关掉标签页就恢复，?themeSafe=0 当场退出。
   index.html 开机那段脚本认同一个开关。

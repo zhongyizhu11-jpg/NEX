@@ -1,4 +1,5 @@
 import { getFormatLocale } from "@/i18n";
+import { useUiTheme } from "@/hooks/useUiTheme";
 import { useCompactLayout } from "@/hooks/useCompactLayout";
 import WorkspaceHeader from "@/components/WorkspaceHeader";
 import PearlHeaderBadges from "@/components/PearlHeaderBadges";
@@ -19,6 +20,7 @@ import { AttentionSection } from "@/features/dashboard/AttentionSection";
 import OpsHomeExtras from "@/features/ops/slots/HomeExtras";
 import { NetworkMapSlot } from "@/features/dashboard/NetworkMapSlot";
 import { QuickStartSection } from "@/features/dashboard/QuickStartSection";
+import { HiveOverview } from "@/features/dashboard/HiveOverview";
 import { TrafficSurface, type TrafficChartPoint } from "@/features/dashboard/TrafficSurface";
 import { lazy, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -58,6 +60,7 @@ function getExpiryStatus(value: string | Date | null | undefined) {
 
 function DashboardContent() {
   const compactLayout = useCompactLayout();
+  const hive = useUiTheme() === "nex-hive";
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const [, setLocation] = useLocation();
@@ -225,6 +228,7 @@ function DashboardContent() {
       chartLoading={trendLoading}
       breakdown={visibleTrafficBreakdown}
       breakdownLoading={breakdownLoading}
+      showRanking={!hive}
       totals={trafficTotals}
       totalsLoading={trafficTotalsLoading}
       chartError={chartFailure ? <QueryErrorState compact label="流量走势" {...chartFailure} /> : undefined}
@@ -267,6 +271,33 @@ function DashboardContent() {
   const attentionListed = ((health as SystemHealth | undefined)?.attention?.rows?.length ?? 0) > 0;
   const headline = health ? systemHealthHeadline(health as SystemHealth) : null;
   const attentionHeader = headline && headline.tone !== "healthy" ? headline.text : "需要关注";
+  const quickStart = <QuickStartSection health={health} isAdmin={isAdmin} onOpen={setLocation} dense={compactLayout} />;
+  const attentionSection = <AttentionSection attention={health?.attention} isAdmin={isAdmin} onOpen={setLocation} header={attentionHeader} />;
+  const map = <NetworkMapSlot enabled={mapEnabled} cacheScope={accountCacheScope} onOpen={setLocation} collapsible />;
+
+  if (hive) {
+    return (
+      <>
+        <HiveOverview
+          health={health}
+          loading={healthLoading}
+          isAdmin={isAdmin}
+          canForward={canForward}
+          recentBytes={recentBytes}
+          onRefresh={() => { void refetchHealth(); }}
+          onOpen={setLocation}
+          attention={attentionListed ? attentionSection : null}
+          quickStart={quickStart}
+          traffic={trafficSection}
+          account={accountSection}
+          map={map}
+          breakdown={visibleTrafficBreakdown}
+          breakdownError={breakdownFailure ? <QueryErrorState compact label="流量排行" {...breakdownFailure} /> : undefined}
+        />
+        <MobileAppSettings snapshot={mobileReminderSnapshot} />
+      </>
+    );
+  }
 
   return (
     /*
@@ -289,14 +320,9 @@ function DashboardContent() {
         地图矮一截、能收起（收没收记在这个浏览器里）。它的几条请求照旧不等 health。
       */}
       {renderStatusHeader(attentionListed)}
-      <QuickStartSection health={health as SystemHealth | undefined} isAdmin={isAdmin} onOpen={setLocation} dense={compactLayout} />
-      <AttentionSection
-        attention={(health as SystemHealth | undefined)?.attention}
-        isAdmin={isAdmin}
-        onOpen={setLocation}
-        header={attentionHeader}
-      />
-      <NetworkMapSlot enabled={mapEnabled} cacheScope={accountCacheScope} onOpen={setLocation} collapsible />
+      {quickStart}
+      {attentionSection}
+      {map}
       {isAdmin ? trafficSection : accountSection}
       {/* 「最近动态」（只给管理员）排在流量下面（2026-11 用户要求），不再夹在地图和流量中间 */}
       <OpsHomeExtras isAdmin={isAdmin} />

@@ -137,7 +137,7 @@ export function DiagnoseDialog({
     : hasChecklist && !/max-w-(3xl|4xl|5xl|6xl)/.test(sizeClassName || "") ? "sm:max-w-2xl" : sizeClassName;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn(contentSize, "min-w-0")}>
+      <DialogContent data-rule-diagnosis={checklist?.kind === "rule" ? "" : undefined} className={cn(contentSize, "min-w-0")}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Stethoscope className="h-5 w-5" aria-hidden="true" />

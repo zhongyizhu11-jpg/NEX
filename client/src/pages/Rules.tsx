@@ -393,6 +393,7 @@ export function normalizeRuleResourceFilter(value: unknown): RuleResourceFilter 
 }
 
 const RULE_VIEW_MODE_STORAGE_KEY = "forwardx.rules.viewMode";
+const HIVE_RULE_VIEW_MODE_STORAGE_KEY = "forwardx.rules.hive.viewMode";
 const RULE_CARD_SIZE_STORAGE_KEY = "forwardx.rules.cardSize";
 const RULE_PAGE_SIZE_STORAGE_KEY = "forwardx.rules.pageSize";
 const RULE_GROUP_COLLAPSED_STORAGE_KEY = "forwardx.rules.groupCollapsed";
@@ -516,8 +517,8 @@ function getStoredRuleViewMode(): RuleViewMode {
   return readStoredViewMode<RuleViewMode>(RULE_VIEW_MODE_STORAGE_KEY, ["table", "globe", "card"], "card");
 }
 
-export function storeRuleViewMode(viewMode: RuleViewMode) {
-  writeStoredViewMode(RULE_VIEW_MODE_STORAGE_KEY, viewMode);
+export function storeRuleViewMode(viewMode: RuleViewMode, hive = false) {
+  writeStoredViewMode(hive ? HIVE_RULE_VIEW_MODE_STORAGE_KEY : RULE_VIEW_MODE_STORAGE_KEY, viewMode);
 }
 
 function getDefaultRuleCardSize(): RuleCardSize {
@@ -1971,6 +1972,7 @@ function RulesContent() {
   // 精简布局（compact.css 收的是组件打了 data-fx-help 的说明；规则框里这几行是条件渲染，由这个开关管）。
   const compactLayout = useCompactLayout();
   const uiTheme = useUiTheme();
+  const hive = uiTheme === "nex-hive";
   /*
     规则卡的转发器（见 RuleCard 前面的说明和 renderRuleCard 上面那段）：引用一直不变，调过去的是
     ruleCardUiRef 这一轮指向的最新函数。放在最前面，是因为下面的 renderRuleActions / renderRuleEnabledSwitch
@@ -2206,12 +2208,15 @@ function RulesContent() {
     storageKey: ruleCategoryStorageKey,
   });
   const [viewMode, setViewMode] = useState<RuleViewMode>(() => getStoredRuleViewMode());
+  const [hiveViewMode, setHiveViewMode] = useState<RuleViewMode>(() =>
+    readStoredViewMode<RuleViewMode>(HIVE_RULE_VIEW_MODE_STORAGE_KEY, ["table", "globe"], "table")
+  );
   const [ruleCardSize, setRuleCardSize] = useState<RuleCardSize>(() => getStoredRuleCardSize());
   /*
     精简布局（桌面）：规则就是一张表（用户 2026-10-21 定的「条状」，照着老版本的表格样稿）；
     记住的卡片视图不动，回到标准布局还是卡片。3D 图照旧可切。手机上没有表，走两行的列表行（compact.css）。
   */
-  const effectiveViewMode: RuleViewMode = isMobile ? "card" : compactLayout && viewMode !== "globe" ? "table" : viewMode;
+  const effectiveViewMode: RuleViewMode = isMobile ? "card" : hive ? hiveViewMode : compactLayout && viewMode !== "globe" ? "table" : viewMode;
   /*
     手机上原来被写死成 standard —— 而 standard 卡在 390px 的屏幕上有 850px 高，
     一屏连一条规则都放不下。紧凑卡本来就是为这种宽度做的，这里改成手机默认紧凑。
@@ -3902,7 +3907,7 @@ function RulesContent() {
   const useRuleActionsRendererResult = useRuleActionsRenderer({ forwardGroupById, resetTrafficMutation, user, setSelfTestRule, ruleCardUi, confirmResetTraffic, confirmDeleteRule });
   const { renderRuleActions } = useRuleActionsRendererResult;
 
-  const useRuleViewHandlersResult = useRuleViewHandlers({ setViewMode, setRuleCardSize, effectiveViewMode, effectiveRuleCardSize, setRuleCategory, filterResource, setFilterResource, filterResourceStorageKey, setRuleResourceMenuType, setFilterUser, filterUserStorageKey, setRuleResourceMenuOpen, setRuleSearchQuery, handlePersonalGroupFilterChange, user, setRulePageSize, setRuleGroupCollapsed });
+  const useRuleViewHandlersResult = useRuleViewHandlers({ setViewMode: hive ? setHiveViewMode : setViewMode, hive, setRuleCardSize, effectiveViewMode, effectiveRuleCardSize, setRuleCategory, filterResource, setFilterResource, filterResourceStorageKey, setRuleResourceMenuType, setFilterUser, filterUserStorageKey, setRuleResourceMenuOpen, setRuleSearchQuery, handlePersonalGroupFilterChange, user, setRulePageSize, setRuleGroupCollapsed });
   const { displayMode, toggleRuleGroupCollapsed, handleDisplayModeChange, handleRuleCategoryChange, handleFilterUserChange, handleFilterResourceChange, handleRulePageSizeChange, clearRuleFilters } = useRuleViewHandlersResult;
 
   /*
@@ -3921,7 +3926,7 @@ function RulesContent() {
     八列 + 可选的排序手柄，列宽合计 1016px（table-fixed 下列宽之和就是表格的实际宽度），1366 宽、侧栏展开时内容区约 1100px，不横滚；table-fixed 下 col 的宽度是比例，窗口够宽时按比例放大。
     这套并列只在精简布局下用；标准布局照旧原来那 13～14 列（数组的另一支），一列一件事。
   */
-  const useRuleTableColumnsResult = useRuleTableColumns({ compactLayout, isRuleSupported, getRuleProtocolKey, user, getRuleOwnerName, renderStatusDot, forwardGroupById, renderNotRunningReason, protocolUnsupportedLabel, renderAdminManagedBadge, personalGroupSortActive, toggleRuleSortByGroup, personalGroups, getRuleResourceName, renderRouteBadge, renderFailoverLineBadge, renderTableTransferEntry, renderTableTransferExit, totalTrafficByRule, dailyTrafficByRule, setSelfTestRule, renderTableRuleDailyTraffic, renderTableRuleTotalTraffic, renderTableRuleLatency, renderRuleEnabledSwitch, renderRuleActions, ruleColumnSettings, ruleSortingEnabled });
+  const useRuleTableColumnsResult = useRuleTableColumns({ compactLayout: compactLayout || hive, isRuleSupported, getRuleProtocolKey, user, getRuleOwnerName, renderStatusDot, forwardGroupById, renderNotRunningReason, protocolUnsupportedLabel, renderAdminManagedBadge, personalGroupSortActive, toggleRuleSortByGroup, personalGroups, getRuleResourceName, renderRouteBadge, renderFailoverLineBadge, renderTableTransferEntry, renderTableTransferExit, totalTrafficByRule, dailyTrafficByRule, setSelfTestRule, renderTableRuleDailyTraffic, renderTableRuleTotalTraffic, renderTableRuleLatency, renderRuleEnabledSwitch, renderRuleActions, ruleColumnSettings, ruleSortingEnabled });
   const { shownRuleTableColumns, ruleTableMinWidth, ruleTableColumnCount } = useRuleTableColumnsResult;
   const renderRuleTableRow = (rule: any, sortable?: RuleSortableRenderState) => {
     const supported = isRuleSupported(rule);
@@ -4150,7 +4155,7 @@ function RulesContent() {
   );
 
   return (
-    <div className="space-y-6" data-fx-std-page={compactLayout ? undefined : ""} data-fx-compact-page={compactLayout ? "" : undefined}>
+    <div className="space-y-6" data-rules-page="" data-fx-std-page={compactLayout ? undefined : ""} data-fx-compact-page={compactLayout ? "" : undefined}>
       <RuleBatchAddDialog
         open={batchAddOpen}
         onOpenChange={setBatchAddOpen}
@@ -4205,7 +4210,7 @@ function RulesContent() {
             onChange={handleDisplayModeChange}
             items={[
               /* 精简下桌面只有表和 3D 图两种（卡片那两档是标准布局的） */
-              ...(compactLayout ? [] : [
+              ...(compactLayout || hive ? [] : [
                 { value: "compact" as const, label: "精简卡片", icon: Rows3 },
                 { value: "standard" as const, label: "标准卡片", icon: LayoutGrid },
               ]),

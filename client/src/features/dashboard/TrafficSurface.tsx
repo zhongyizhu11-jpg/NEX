@@ -54,6 +54,7 @@ export function TrafficSurface({
   chartLoading,
   breakdown,
   breakdownLoading,
+  showRanking = true,
   totals,
   totalsLoading,
   chartError,
@@ -66,6 +67,7 @@ export function TrafficSurface({
   chartLoading: boolean;
   breakdown: TrafficBreakdown | null | undefined;
   breakdownLoading: boolean;
+  showRanking?: boolean;
   totals: { totalTrafficIn?: number; totalTrafficOut?: number } | null | undefined;
   totalsLoading: boolean;
   /** 走势没读到时放在图的位置（不是「暂无流量数据」） */
@@ -88,7 +90,9 @@ export function TrafficSurface({
         {/*
           宽屏上走势和排行并排：竖着叠的话，桌面上这一块要 800px，而右边大半截是空的。
         */}
-        <div className="grid min-w-0 gap-[var(--fx-space-4)] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-[var(--fx-space-8)]">
+        <div className={showRanking
+          ? "grid min-w-0 gap-[var(--fx-space-4)] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-[var(--fx-space-8)]"
+          : "min-w-0"}>
           <div className="flex min-w-0 flex-col gap-[var(--fx-space-4)]">
             <div className="flex min-w-0 flex-col gap-[var(--fx-space-1)]">
               <Metric size="display" value={recentBytes === undefined ? "—" : formatBytes(recentBytes)} />
@@ -114,7 +118,7 @@ export function TrafficSurface({
             </div>
           </div>
 
-          {breakdownLoading && ranking.items.length === 0 ? (
+          {showRanking && (breakdownLoading && ranking.items.length === 0 ? (
             <div className="flex flex-col gap-[var(--fx-space-3)] border-t border-[var(--fx-stroke-weak)] pt-[var(--fx-space-4)] lg:border-t-0 lg:pt-0" aria-hidden="true">
               {[0, 1, 2].map((item) => <Skeleton key={item} className="h-7 w-full" />)}
             </div>
@@ -154,7 +158,7 @@ export function TrafficSurface({
                 </p>
               ) : null}
             </div>
-          ) : null}
+          ) : null)}
         </div>
 
         {/*

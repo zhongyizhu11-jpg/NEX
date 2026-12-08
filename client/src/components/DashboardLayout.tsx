@@ -33,6 +33,7 @@ import {
   LogOut,
   PanelLeft,
   ChevronDown,
+  ChevronRight,
   Server,
   ArrowRightLeft,
   Users,
@@ -400,6 +401,7 @@ function DashboardLayoutContent({
   const [location, setLocation] = useLocation();
   const { state, toggleSidebar, isMobile, openMobile, setOpenMobile } = useSidebar();
   const uiTheme = useUiTheme();
+  const hive = uiTheme === "nex-hive";
   const openMobileRef = useRef(openMobile);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   /*
@@ -1359,14 +1361,15 @@ function DashboardLayoutContent({
   */
   const tabBarPlan = pickTabBarItems({
     destinations: commandItems,
-    preferred: ["/", "/rules", "/hosts", "/tunnels", "/client-subscriptions"],
+    preferred: hive ? ["/", "/rules", "/tunnels"] : ["/", "/rules", "/hosts", "/tunnels", "/client-subscriptions"],
+    max: hive ? 4 : undefined,
     /*
       标签栏一格 78px、字号 10px，「转发规则」四个汉字挤进去要么截断要么
       糊成一团。侧边栏保持全名（那里有横向空间，也要和别的「…管理」区分），
       标签栏用短名 —— iOS 自己的标签也全是两个词以内。
     */
     shortLabels: {
-      "/rules": "转发",
+      "/rules": hive ? "规则" : "转发",
       "/hosts": "主机",
       "/tunnels": "链路",
       "/client-subscriptions": "订阅",
@@ -1623,6 +1626,12 @@ function DashboardLayoutContent({
   }, [isMobile, setOpenMobile]);
 
   const pearl = uiTheme === "pearl";
+  const sidebarHasBrand = pearl || (hive && !isMobile);
+  const hiveNetworkPaths = ["/rules", "/tunnels", "/topology", "/hosts"];
+  const sidebarPrimaryGroups = hive ? [
+    { label: "工作空间", items: primaryMenuItems.filter((item) => !hiveNetworkPaths.includes(item.path)) },
+    { label: "网络", items: hiveNetworkPaths.flatMap((path) => primaryMenuItems.filter((item) => item.path === path)) },
+  ] : [{ label: "工作空间", items: primaryMenuItems }];
   /*
     页面往下滚了没有：液态玻璃主题手机上顶栏是透明的（logo 直接压在壁纸上），滚起来内容会从顶栏底下
     清清楚楚地透出来、和「NEX」叠在一起（2026-11 用户截图）。滚了就给顶栏一层磨砂，回到顶上再撤掉。
@@ -1780,6 +1789,57 @@ function DashboardLayoutContent({
       </header>
   ) : null;
 
+  const mainAppbar = (
+    <header className={cn("workspace-appbar", hive && "hive-appbar")} data-scrolled={appbarScrolled ? "" : undefined}>
+      <div className="workspace-appbar-inner">
+        {!isMobile && !hive && !deepspaceTopNav ? (
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            className="workspace-appbar-icon"
+            aria-label={isDesktopCollapsed ? "展开导航" : "收起导航"}
+          >
+            <PanelLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+        ) : null}
+        {hive && !isMobile ? (
+          <nav className="hive-breadcrumb" aria-label="当前位置">
+            <span>工作空间</span>
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <strong>{activeMenuItem?.label ?? siteTitle}</strong>
+          </nav>
+        ) : (
+          <button type="button" className="workspace-appbar-brand" onClick={() => navigateFromSidebar("/")} title={siteTitle}>
+            {logoMark}
+            <span className="workspace-appbar-title">{siteTitle}</span>
+            {publicInfo?.version ? <span className="workspace-appbar-version">v{String(publicInfo.version).replace(/^v/i, "")}</span> : null}
+          </button>
+        )}
+        {deepspaceTopNav ? renderTopNav() : null}
+        <div className="workspace-appbar-actions">
+          {appbarSearchButton}
+          {appbarThemeButton}
+          <UiThemeQuickSwitch />
+          {(!hive || isMobile) && (
+            <DropdownMenu open={accountMenuOpen} onOpenChange={setAccountMenuOpen} modal={false}>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="workspace-appbar-account"
+                  title={accountDisplayName}
+                  aria-label={`账户：${accountDisplayName}`}
+                >
+                  <UserAvatar user={user as any} className="h-7 w-7 shrink-0" />
+                </button>
+              </DropdownMenuTrigger>
+              {accountMenuContent}
+            </DropdownMenu>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+
   return (
     <>
       {/*
@@ -1792,46 +1852,7 @@ function DashboardLayoutContent({
 
         手机上顶栏也在（品牌 + 搜索 + 账户），导航仍交给底部标签栏。
       */}
-      {pearl ? null : (
-      <header className="workspace-appbar" data-scrolled={appbarScrolled ? "" : undefined}>
-        <div className="workspace-appbar-inner">
-          {!isMobile && !deepspaceTopNav ? (
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              className="workspace-appbar-icon"
-              aria-label={isDesktopCollapsed ? "展开导航" : "收起导航"}
-            >
-              <PanelLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-          ) : null}
-          <button type="button" className="workspace-appbar-brand" onClick={() => navigateFromSidebar("/")} title={siteTitle}>
-            {logoMark}
-            <span className="workspace-appbar-title">{siteTitle}</span>
-            {publicInfo?.version ? <span className="workspace-appbar-version">v{String(publicInfo.version).replace(/^v/i, "")}</span> : null}
-          </button>
-          {deepspaceTopNav ? renderTopNav() : null}
-          <div className="workspace-appbar-actions">
-            {appbarSearchButton}
-            {appbarThemeButton}
-            <UiThemeQuickSwitch />
-          <DropdownMenu open={accountMenuOpen} onOpenChange={setAccountMenuOpen} modal={false}>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="workspace-appbar-account"
-                title={accountDisplayName}
-                aria-label={`账户：${accountDisplayName}`}
-              >
-                <UserAvatar user={user as any} className="h-7 w-7 shrink-0" />
-              </button>
-            </DropdownMenuTrigger>
-            {accountMenuContent}
-          </DropdownMenu>
-          </div>
-        </div>
-      </header>
-      )}
+      {!pearl && (!hive || isMobile) ? mainAppbar : null}
       {/*
         「珍珠」主题（theme-pearl.css）照上游 Forwardx 的 Pearl 外壳：桌面上顶栏在侧栏右边（左边一条
         「站点 / 页面」面包屑，右边搜索、深浅色、调色盘、一段用户名），品牌和折叠键挪到侧栏头上，
@@ -1847,7 +1868,7 @@ function DashboardLayoutContent({
       */}
       {deepspaceTopNav ? null : (
       <Sidebar collapsible="icon" className="workspace-sidebar">
-        {pearl ? (
+        {sidebarHasBrand ? (
           <SidebarHeader className="fx-pearl-sidebar-header">
             {isDesktopCollapsed ? (
               <button type="button" onClick={toggleSidebar} className="fx-pearl-sidebar-logo-button" aria-label="展开导航" title={siteTitle}>
@@ -1870,16 +1891,16 @@ function DashboardLayoutContent({
         ) : null}
         <SidebarContent ref={sidebarContentRef} className="gap-1 pb-2 mobile-sidebar-content">
           <PearlNavMarker collapsed={isDesktopCollapsed || isMobile} />
-          {primaryMenuItems.length > 0 && (
-            <SidebarGroup className={cn("pb-2 mobile-sidebar-group", mobileAuth.isNative && "pb-1.5")}>
+          {sidebarPrimaryGroups.filter((group) => group.items.length).map((group) => (
+            <SidebarGroup key={group.label} className={cn("pb-2 mobile-sidebar-group", mobileAuth.isNative && "pb-1.5")}>
               <SidebarGroupLabel className="text-xs text-muted-foreground uppercase tracking-wider">
-                工作空间
+                {group.label}
               </SidebarGroupLabel>
               <SidebarMenu className={cn("py-1 mobile-sidebar-menu", isDesktopCollapsed ? "items-center px-0" : "px-2")}>
-                {renderSidebarItems(primaryMenuItems)}
+                {renderSidebarItems(group.items)}
               </SidebarMenu>
             </SidebarGroup>
-          )}
+          ))}
 
           {sidebarManagementItems.length > 0 && (
             <SidebarGroup className={cn("mt-1 shrink-0 pt-2 mobile-sidebar-group mobile-sidebar-admin-group", !mobileAuth.isNative && "border-t border-sidebar-border/50", mobileAuth.isNative && "mt-0 pt-2 border-t border-sidebar-border/50")}>
@@ -1987,7 +2008,7 @@ function DashboardLayoutContent({
               </div>
             </button>
           )}
-          {pearl ? (
+          {sidebarHasBrand ? (
             <DropdownMenu open={accountMenuOpen} onOpenChange={setAccountMenuOpen} modal={false}>
               <DropdownMenuTrigger asChild>
                 <button type="button" className="fx-pearl-user-card" title={accountDisplayName} aria-label={`账户：${accountDisplayName}`}>
@@ -2008,6 +2029,7 @@ function DashboardLayoutContent({
       <SidebarInset className="workspace-inset workspace-with-mobile-nav">
         <a className="workspace-skip-link" href="#workspace-content">跳到主要内容</a>
         {pearl && !isMobile ? pearlAppbar : null}
+        {hive && !isMobile ? mainAppbar : null}
         {/*
           手机端不再有这条常驻顶栏。
 

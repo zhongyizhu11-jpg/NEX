@@ -38,6 +38,7 @@ import { findInstalledUiTheme } from "./installedUiThemes";
 const BUNDLED_LOADERS: Record<string, () => Promise<unknown>> = {
   pearl: () => import("../styles/ui-themes/ui-theme-pearl.css"),
   "liquid-glass": () => import("../styles/ui-themes/ui-theme-liquid-glass.css"),
+  "nex-hive": () => import("../styles/ui-themes/ui-theme-nex-hive.css"),
 };
 
 /* 已经有结果的内置样式包（下完了，或者下失败了）。失败的也算：见 loadUiThemeStyles 的说明。 */

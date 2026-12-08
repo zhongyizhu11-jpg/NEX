@@ -1,5 +1,5 @@
 /*
-  界面主题包（2.3.525 起）：面板只自带三套界面主题（经典 / 珍珠 / 液态玻璃），其余按需安装。
+  界面主题包（2.3.525 起）：面板自带经典、珍珠、液态玻璃和 Hive，其余按需安装。
 
   为什么拆：八套主题全打在面板里，可一个站点一般只用一套；新主题每加一套，所有人的安装包都跟着变大，
   第三方也没法自己做一套。现在一套主题就是一个压缩包：
@@ -23,8 +23,8 @@
 
 const UI_THEME_API_VERSION = 1;
 
-/** 面板自带、不能卸载的三套。和 shared/personalization.ts 的 PERSONALIZATION_UI_THEMES 是同一份名单（那边有测试守着）。 */
-export const BUILTIN_UI_THEME_IDS = ["classic", "pearl", "liquid-glass"] as const;
+/** 面板自带、不能卸载的主题。和 shared/personalization.ts 的 PERSONALIZATION_UI_THEMES 是同一份名单（那边有测试守着）。 */
+export const BUILTIN_UI_THEME_IDS = ["classic", "pearl", "liquid-glass", "nex-hive"] as const;
 type BuiltinUiThemeId = typeof BUILTIN_UI_THEME_IDS[number];
 
 /** 官方主题库里的那几套（原来都是内置的）。顺序就是主题库里的显示顺序。 */
