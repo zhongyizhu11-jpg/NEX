@@ -15,8 +15,10 @@ const read = (name: string) => name === "Rules.tsx" ? readRulesPageSource() : fs
 
 test("转发页：精简 + 桌面强制表格（3D 图除外），视图按钮只剩表和 3D 图", () => {
   const source = read("Rules.tsx");
-  assert.match(source, /const effectiveViewMode: RuleViewMode = isMobile \? "card" : compactLayout && viewMode !== "globe" \? "table" : viewMode;/);
-  assert.match(source, /\.\.\.\(compactLayout \? \[\] : \[\s*\{ value: "compact" as const, label: "精简卡片"/);
+  assert.match(source, /const effectiveViewMode: RuleViewMode = isMobile \? "card" : hive \? hiveViewMode : compactLayout && viewMode !== "globe" \? "table" : viewMode;/);
+  assert.match(source, /\.\.\.\(compactLayout \|\| hive \? \[\] : \[\s*\{ value: "compact" as const, label: "精简卡片"/);
+  assert.match(source, /readStoredViewMode<RuleViewMode>\(HIVE_RULE_VIEW_MODE_STORAGE_KEY, \["table", "globe"\], "table"\)/);
+  assert.match(source, /setViewMode: hive \? setHiveViewMode : setViewMode/);
   assert.match(source, /data-fx-std-page=\{compactLayout \? undefined : ""\} data-fx-compact-page=\{compactLayout \? "" : undefined\}/);
 });
 

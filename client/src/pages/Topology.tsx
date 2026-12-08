@@ -602,7 +602,7 @@ export default function TopologyPage() {
               className="min-h-[50svh]"
             />
           ) : (
-            <div className="relative">
+            <div className="relative topology-graph-body">
               <TopologyCanvas
                 ref={canvasRef}
                 nodes={visible.nodes}

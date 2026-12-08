@@ -256,3 +256,13 @@ html.dark .fx-save-dock { border-color: rgb(255 180 200 / 12%); box-shadow: inse
 .fx-uitheme-swatch[data-theme="deepspace"] > b { border-radius: 0; border-color: #e3e6ea; background: #fff; }
 .dark .fx-uitheme-swatch[data-theme="deepspace"] > b { border-color: #1e232b; background: #0f1216; }
 
+
+/* Hive preview shows the side rail and amber route panel in both modes. */
+.fx-uitheme-swatch[data-theme="nex-hive"] { background: #f4efe6; }
+.fx-uitheme-swatch[data-theme="nex-hive"] > i { background: #ead9c1; border-color: #d8ba92; }
+.fx-uitheme-swatch[data-theme="nex-hive"] > b { background: #fbf7ef; border-color: #d8ba92; }
+.fx-uitheme-swatch[data-theme="nex-hive"] > b::after { background: #864b15; }
+.dark .fx-uitheme-swatch[data-theme="nex-hive"] { background: #171411; }
+.dark .fx-uitheme-swatch[data-theme="nex-hive"] > i { background: #38291a; border-color: #5b422b; }
+.dark .fx-uitheme-swatch[data-theme="nex-hive"] > b { background: #221d17; border-color: #5b422b; }
+.dark .fx-uitheme-swatch[data-theme="nex-hive"] > b::after { background: #f5ba70; }

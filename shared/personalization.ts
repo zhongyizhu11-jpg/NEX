@@ -618,21 +618,22 @@ export function normalizePersonalizationCardStyle(value: unknown): Personalizati
             Inter 字体、标题和大数字字重 500。深色是 #111318 底上压暗到 40% 的照片。
             照片层和光标跟随在 client/src/components/LiquidGlassBackdrop.tsx，旋钮见下面的 LiquidGlassConfig。
 
-  留在面板里的是用户选定的这三套（2026-11-11）。珍珠和液态玻璃不只是样式：侧栏会滑的瓷片、照片底和光标跟随是组件。
+  Hive 使用琥珀、奶油配色和蜂巢纹理，并包含专属的总览、导航和规则诊断布局。
   深空 / 墨金 / 玫瑰 / 朱砂 / 靛蓝是官方主题库里的主题包（themes/official/<id>/），想用的站点在「主题管理」里点一下安装；
   它们的 id 没变，组件里按 id 换结构的地方（深空的顶部导航、转发一张表）装上以后照旧生效。
 
-  内置的画法在 client/src/styles/theme-pearl.css / theme-liquid-glass.css 里按 <html data-ui-theme> 选；这里只管 id 和文案。
+  内置的画法在 client/src/styles/theme-*.css 里按 <html data-ui-theme> 选；这里只管 id 和文案。
   存的是 id；不是内置、也没安装的值一律回到 classic。
 */
 export const PERSONALIZATION_UI_THEMES = [
   { id: "classic", name: "经典", description: "浅灰底托白卡、细线分区、天蓝渐变控件；深色是炭灰。现在这套。" },
   { id: "pearl", name: "珍珠", description: "珍珠灰底托瓷片卡：细线、淡渐变、两层软影和一道顶部高光；墨色主按钮、凹槽分段控件里浮起的选中格，侧栏选中项会滑；深色是蓝灰墨。照上游 Forwardx 的 Pearl Glass。" },
   { id: "liquid-glass", name: "液态玻璃", description: "Apple Liquid Glass：页面后面两张随机照片（设了壁纸就用壁纸），卡片是真毛玻璃、鼠标移上去跟着亮一团光，浮着的玻璃顶栏、胶囊玻璃按钮、Apple 蓝选中态；深色是压暗的照片。" },
+  { id: "nex-hive", name: "Hive", description: "琥珀与奶油配色、蜂巢纹理、独立工作台布局，手机底栏直达规则和链路。" },
 ] as const;
 
 /**
- * 存着的界面主题 id 现在该按哪一套画。内置的三套一直能用；主题包要在 installedIds 里才算数
+ * 存着的界面主题 id 现在该按哪一套画。内置的主题一直能用；主题包要在 installedIds 里才算数
  * （服务端传库里装着的，浏览器传 publicInfo 给的那份名单），不在的回到 classic。
  * 不传 installedIds 就是「只认内置」。
  */

@@ -165,7 +165,7 @@ export function UiThemeManagerCard() {
           主题管理
         </CardTitle>
         <CardDescription>
-          面板自带经典、珍珠、液态玻璃三套界面主题，其余的按需安装：从官方主题库点一下，或者上传 / 用链接装别人做的主题包。装好以后在上面的「界面主题」和顶栏调色盘里选用；不装的主题不占用任何人的流量。
+          面板自带经典、珍珠、液态玻璃和 Hive 四套界面主题，其余的按需安装：从官方主题库点一下，或者上传 / 用链接装别人做的主题包。装好以后在上面的「界面主题」和顶栏调色盘里选用；不装的主题不占用任何人的流量。
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

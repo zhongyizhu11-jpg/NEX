@@ -1,0 +1,408 @@
+/* Hive uses NEX's tokens and live components. This pattern is drawn for NEX. */
+html[data-ui-theme="nex-hive"] {
+  --fx-l0-page: #f4efe6;
+  --fx-l1-surface: #fbf7ef;
+  --fx-raised: #fff9ef;
+  --fx-l2-group: #f2e8da;
+  --fx-l3-control: #fcf7ee;
+  --fx-l3-control-fill: #f1e6d5;
+  --fx-sidebar: #f7f1e8;
+  --fx-hover: #f0e4d3;
+  --fx-pressed: #ebd9bf;
+  --fx-stroke-weak: #e5d3bb;
+  --fx-stroke-base: #d8bc96;
+  --fx-stroke-strong: #a9835a;
+  --fx-control-stroke: var(--fx-stroke-base);
+  --fx-card-fill: var(--fx-l1-surface);
+  --fx-card-stroke: var(--fx-stroke-weak);
+  --fx-text: #2a2117;
+  --fx-text-secondary: #553f29;
+  --fx-text-muted: #725b43;
+  --fx-text-inverse: #fff9ef;
+  --fx-accent: #864b15;
+  --fx-accent-strong: #6e3b0f;
+  --fx-accent-soft: #f1dfc8;
+  --fx-accent-fill: #864b15;
+  --fx-accent-fill-foreground: #fff9ef;
+  --fx-on-accent: #fff9ef;
+  --fx-primary-fill: var(--fx-accent-fill);
+  --fx-primary-fill-hover: #6e3b0f;
+  --fx-primary-text: var(--fx-accent-fill-foreground);
+  --fx-primary-gradient: linear-gradient(var(--fx-primary-fill), var(--fx-primary-fill));
+  --fx-primary-gradient-hover: linear-gradient(var(--fx-primary-fill-hover), var(--fx-primary-fill-hover));
+  --fx-primary-stroke: var(--fx-primary-fill);
+  --fx-primary-shadow: none;
+  --fx-mesh-1: transparent;
+  --fx-mesh-2: transparent;
+  --fx-mesh-3: transparent;
+  --fx-elevation-card: 0 8px 24px -20px #6649254d;
+  --fx-elevation-popover: 0 10px 28px -12px #4d321c50;
+  --fx-elevation-modal: 0 18px 54px -18px #4d321c65;
+  --fx-glass: #f7f1e8f2;
+  --fx-glass-strong: #fbf7eff5;
+  --fx-radius-control: 10px;
+  --fx-radius-card: 14px;
+  --fx-radius-surface: 14px;
+  --fx-radius-modal: 18px;
+  --fx-sidebar-width: 13.25rem;
+  --fx-healthy: #20764c;
+  --fx-healthy-text: #1e6443;
+  --fx-healthy-soft: #e1eee5;
+  --fx-warn: #95510d;
+  --fx-warn-text: #844610;
+  --fx-warn-soft: #f4e4c9;
+  --fx-down: #ae4137;
+  --fx-down-text: #a2332d;
+  --fx-down-soft: #f5dfd9;
+  --fx-flow-in: #20764c;
+  --fx-flow-out: #9b5513;
+  --fx-chart-1: var(--fx-flow-out);
+  --fx-chart-5: var(--fx-flow-in);
+  --hive-hero-start: #f7e6cd;
+  --hive-hero-end: #ecd3b2;
+  --hive-honey-opacity: .32;
+  --hive-honeycomb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='31.176' viewBox='0 0 36 20.784'%3E%3Cpath d='M0 10.392 6 0H18L24 10.392 18 20.784H6ZM24 10.392H36' fill='none' stroke='%23af813f' stroke-width='.7'/%3E%3C/svg%3E");
+}
+
+html.dark[data-ui-theme="nex-hive"] {
+  --fx-l0-page: #171411;
+  --fx-l1-surface: #221d17;
+  --fx-raised: #282118;
+  --fx-l2-group: #2a231a;
+  --fx-l3-control: #282118;
+  --fx-l3-control-fill: #2b2319;
+  --fx-sidebar: #1d1813;
+  --fx-hover: #30261b;
+  --fx-pressed: #3a2c1c;
+  --fx-stroke-weak: #453728;
+  --fx-stroke-base: #58432d;
+  --fx-stroke-strong: #92714d;
+  --fx-text: #f8eee1;
+  --fx-text-secondary: #e1cbb1;
+  --fx-text-muted: #bda78c;
+  --fx-text-inverse: #21160c;
+  --fx-accent: #f5ba70;
+  --fx-accent-strong: #ffcb8a;
+  --fx-accent-soft: #38291a;
+  --fx-accent-fill: #f5ba70;
+  --fx-accent-fill-foreground: #21160c;
+  --fx-on-accent: #21160c;
+  --fx-primary-fill-hover: #ffcb88;
+  --fx-elevation-card: 0 10px 30px -20px #0009;
+  --fx-elevation-popover: 0 10px 28px -9px #0009;
+  --fx-elevation-modal: 0 20px 54px -12px #000b;
+  --fx-glass: #1d1813f5;
+  --fx-glass-strong: #221d17f5;
+  --fx-healthy: #9ed9b8;
+  --fx-healthy-text: #a8e4c3;
+  --fx-healthy-soft: #273b2c;
+  --fx-warn: #f2bc7b;
+  --fx-warn-text: #ffd19c;
+  --fx-warn-soft: #452f1a;
+  --fx-down: #ed9b8d;
+  --fx-down-text: #ffb2a5;
+  --fx-down-soft: #442923;
+  --fx-flow-in: #9ed9b8;
+  --fx-flow-out: #f5ba70;
+  --hive-hero-start: #2d2216;
+  --hive-hero-end: #3d2b18;
+  --hive-honey-opacity: .26;
+}
+
+html[data-ui-theme="nex-hive"] .workspace-appbar.hive-appbar {
+  background: var(--fx-sidebar);
+  border-bottom-color: var(--fx-stroke-weak);
+}
+
+html[data-ui-theme="nex-hive"] .hive-appbar .workspace-appbar-actions { gap: 6px; }
+
+html[data-ui-theme="nex-hive"] .hive-appbar :is(.workspace-appbar-icon, .workspace-appbar-search) {
+  border: 1px solid var(--fx-stroke-weak);
+  border-radius: var(--fx-radius-control);
+  background: var(--fx-l1-surface);
+}
+
+html[data-ui-theme="nex-hive"] .hive-appbar :is(.workspace-appbar-icon, .workspace-appbar-search):hover { background: var(--fx-hover); }
+
+html[data-ui-theme="nex-hive"] .hive-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fx-text-muted);
+  font-size: .8rem;
+}
+
+html[data-ui-theme="nex-hive"] .hive-breadcrumb strong { color: var(--fx-text); }
+html[data-ui-theme="nex-hive"] .workspace-sidebar { border-right-color: var(--fx-stroke-weak); }
+html[data-ui-theme="nex-hive"] .workspace-sidebar [data-sidebar="group-label"] { color: var(--fx-text-muted); font-weight: 600; }
+html[data-ui-theme="nex-hive"] .workspace-sidebar [data-sidebar="menu-button"] { border-radius: var(--fx-radius-control); }
+html[data-ui-theme="nex-hive"] .workspace-header[data-level="1"] .workspace-header-title {
+  font-size: clamp(1.65rem, 2.8vw, 2.25rem);
+  line-height: 1.12;
+  font-weight: 720;
+}
+
+html[data-ui-theme="nex-hive"] .workspace-sidebar [data-sidebar="menu-button"][data-active="true"] {
+  color: var(--fx-accent);
+  background: var(--fx-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--fx-stroke-base);
+}
+html[data-ui-theme="nex-hive"] .workspace-sidebar [data-active="true"] .sidebar-nav-icon { color: var(--fx-accent); }
+
+@media (min-width: 768px) {
+  html[data-ui-theme="nex-hive"] .workspace-sidebar { top: 0; }
+  html[data-ui-theme="nex-hive"] .hive-appbar { --fx-header-height: 60px; }
+  html[data-ui-theme="nex-hive"] .hive-appbar .workspace-appbar-inner { padding-inline: 24px; }
+  html[data-ui-theme="nex-hive"] .hive-sidebar-header {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    min-height: 68px;
+    padding: 12px;
+  }
+  html[data-ui-theme="nex-hive"] .hive-sidebar-brand { display: flex; align-items: center; min-width: 0; gap: 8px; }
+  html[data-ui-theme="nex-hive"] .hive-sidebar-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05rem; font-weight: 700; }
+  html[data-ui-theme="nex-hive"] .hive-sidebar-brand :is(img, div:first-child),
+  html[data-ui-theme="nex-hive"] .hive-sidebar-logo-button :is(img, div:first-child) { width: 32px; height: 32px; }
+  html[data-ui-theme="nex-hive"] :is(.hive-sidebar-toggle, .hive-sidebar-logo-button) {
+    display: grid;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    border-radius: var(--fx-radius-control);
+  }
+  html[data-ui-theme="nex-hive"] :is(.hive-sidebar-toggle, .hive-sidebar-logo-button):hover { background: var(--fx-hover); }
+  html[data-ui-theme="nex-hive"] [data-collapsible="icon"] .hive-sidebar-header { justify-content: center; padding-inline: 0; }
+  html[data-ui-theme="nex-hive"] .hive-user-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    padding: 7px;
+    text-align: start;
+    border: 1px solid var(--fx-stroke-weak);
+    border-radius: var(--fx-radius-control);
+    background: var(--fx-l1-surface);
+  }
+  html[data-ui-theme="nex-hive"] .hive-user-card:hover { background: var(--fx-hover); }
+  html[data-ui-theme="nex-hive"] .hive-user-text { display: grid; min-width: 0; gap: 2px; }
+  html[data-ui-theme="nex-hive"] .hive-user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; font-weight: 650; }
+  html[data-ui-theme="nex-hive"] .hive-user-role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fx-text-muted); font-size: .7rem; }
+  html[data-ui-theme="nex-hive"] [data-collapsible="icon"] .hive-user-card { justify-content: center; padding: 3px; }
+  html[data-ui-theme="nex-hive"] [data-collapsible="icon"] .hive-user-text { display: none; }
+}
+
+html[data-ui-theme="nex-hive"] .hive-overview { display: grid; min-width: 0; gap: 14px; }
+html[data-ui-theme="nex-hive"] .hive-overview-lead,
+html[data-ui-theme="nex-hive"] .hive-overview-body { display: grid; min-width: 0; gap: 14px; }
+html[data-ui-theme="nex-hive"] .hive-overview-lead > *,
+html[data-ui-theme="nex-hive"] .hive-overview-body > * { min-width: 0; }
+
+html[data-ui-theme="nex-hive"] .hive-hero {
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 176px;
+  padding: 22px 24px;
+  border: 1px solid var(--fx-stroke-base);
+  border-radius: var(--fx-radius-surface);
+  background: linear-gradient(110deg, var(--hive-hero-start), var(--hive-hero-end));
+}
+
+html[data-ui-theme="nex-hive"] .hive-hero::before {
+  position: absolute;
+  inset: 0;
+  z-index: var(--fx-z-content);
+  pointer-events: none;
+  content: "";
+  border-radius: inherit;
+  background: var(--hive-honeycomb);
+  opacity: var(--hive-honey-opacity);
+  mask-image: linear-gradient(90deg, transparent, black 74%);
+}
+
+html[data-ui-theme="nex-hive"] .hive-hero > * { position: relative; z-index: var(--fx-z-raised); }
+html[data-ui-theme="nex-hive"] .hive-hero-text { min-width: 0; }
+html[data-ui-theme="nex-hive"] .hive-kicker { display: inline-flex; align-items: center; gap: 6px; color: var(--fx-accent); font-size: .76rem; font-weight: 600; }
+html[data-ui-theme="nex-hive"] .hive-kicker svg { width: 16px; height: 16px; }
+html[data-ui-theme="nex-hive"] .hive-hero h2 { margin: 5px 0; font-size: clamp(1.45rem, 2.4vw, 2rem); font-weight: 700; }
+html[data-ui-theme="nex-hive"] .hive-hero p { margin: 0 0 12px; color: var(--fx-text-secondary); font-size: .86rem; }
+html[data-ui-theme="nex-hive"] .hive-hero p[data-tone="warn"] { color: var(--fx-warn-text); }
+
+html[data-ui-theme="nex-hive"] .hive-hero-path { display: flex; align-items: center; gap: 8px; width: min(55%, 26rem); }
+html[data-ui-theme="nex-hive"] .hive-hero-path > li {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  align-content: center;
+  gap: 7px;
+  padding: 10px;
+  min-width: 0;
+  border: 1px solid var(--fx-stroke-base);
+  border-radius: var(--fx-radius-control);
+  background: var(--fx-glass-strong);
+}
+html[data-ui-theme="nex-hive"] .hive-hero-path svg { width: 17px; height: 17px; color: var(--fx-accent); }
+html[data-ui-theme="nex-hive"] .hive-hero-path li > span { font-size: .78rem; font-weight: 650; }
+html[data-ui-theme="nex-hive"] .hive-hero-path li + li { margin-inline-start: 10px; }
+html[data-ui-theme="nex-hive"] .hive-hero-path .hive-route-arrow {
+  position: absolute;
+  inset-inline-start: -16px;
+  width: 12px;
+  height: 12px;
+  color: var(--fx-text-muted);
+}
+
+html[data-ui-theme="nex-hive"] .hive-overview-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 10px; }
+html[data-ui-theme="nex-hive"] :is(.hive-stat, .hive-shortcuts, .hive-rule-ranking) {
+  border: 1px solid var(--fx-stroke-weak);
+  border-radius: var(--fx-radius-surface);
+  background: var(--fx-card-fill);
+  box-shadow: var(--fx-elevation-card);
+}
+html[data-ui-theme="nex-hive"] .hive-stat { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px; }
+html[data-ui-theme="nex-hive"] .hive-stat > svg {
+  flex-shrink: 0;
+  box-sizing: content-box;
+  width: 17px;
+  height: 17px;
+  padding: 8px;
+  border-radius: var(--fx-radius-control);
+  color: var(--fx-accent);
+  background: var(--fx-accent-soft);
+}
+html[data-ui-theme="nex-hive"] .hive-stat dt { color: var(--fx-text-muted); font-size: .75rem; }
+html[data-ui-theme="nex-hive"] .hive-stat dd { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+html[data-ui-theme="nex-hive"] .hive-stat small { color: var(--fx-text-muted); font-size: .7em; }
+html[data-ui-theme="nex-hive"] .hive-overview-side { display: flex; min-width: 0; flex-direction: column; gap: 12px; }
+html[data-ui-theme="nex-hive"] .hive-shortcuts { padding: 14px; }
+html[data-ui-theme="nex-hive"] .hive-shortcuts h2,
+html[data-ui-theme="nex-hive"] .hive-rule-ranking h2 { font-size: 1rem; font-weight: 650; }
+html[data-ui-theme="nex-hive"] .hive-shortcuts > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 8px; }
+html[data-ui-theme="nex-hive"] .hive-shortcuts button { justify-content: flex-start; min-width: 0; }
+html[data-ui-theme="nex-hive"] .hive-rule-ranking header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 10px 14px;
+}
+html[data-ui-theme="nex-hive"] .hive-rule-ranking li {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(4rem, 1fr) minmax(4rem, auto);
+  gap: 10px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--fx-stroke-weak);
+  color: var(--fx-text-muted);
+  font-size: .8rem;
+}
+html[data-ui-theme="nex-hive"] .hive-rule-ranking li strong { overflow-wrap: anywhere; color: var(--fx-text); }
+html[data-ui-theme="nex-hive"] .hive-rule-ranking li span:last-child { text-align: end; font-variant-numeric: tabular-nums; }
+
+html[data-ui-theme="nex-hive"] [data-rules-page] .fx-rules-table th { color: var(--fx-text-muted); background: var(--fx-l2-group); }
+html[data-ui-theme="nex-hive"] [data-rules-page] .fx-rules-table tbody tr:hover { background: var(--fx-hover); }
+html[data-ui-theme="nex-hive"] .dialog-panel[data-rule-diagnosis] { background: var(--fx-l1-surface); }
+html[data-ui-theme="nex-hive"] [data-rule-diagnosis] [role="tablist"] { width: 100%; }
+html[data-ui-theme="nex-hive"] [data-rule-diagnosis] [role="tab"] { flex: 1; padding-inline: 4px; }
+
+html[data-ui-theme="nex-hive"] [data-topology-monitor] {
+  --topology-accent: var(--fx-accent);
+  --topology-good: var(--fx-healthy);
+  --topology-warn: var(--fx-warn);
+  --topology-bad: var(--fx-down);
+  --topology-idle: var(--fx-text-muted);
+}
+
+html[data-ui-theme="nex-hive"] .topology-stage {
+  --topology-bg: var(--fx-l2-group);
+  --topology-panel: var(--fx-l1-surface);
+  --topology-line: var(--fx-stroke-strong);
+  --topology-stage-border: var(--fx-stroke-base);
+  --topology-accent: var(--fx-accent);
+  --topology-good: var(--fx-healthy);
+  --topology-warn: var(--fx-warn);
+  --topology-bad: var(--fx-down);
+  --topology-idle: var(--fx-text-muted);
+}
+
+html[data-ui-theme="nex-hive"] :is([data-monitor-canvas], .topology-monitor-detail) {
+  --card: var(--fx-l1-surface);
+  --foreground: var(--fx-text);
+  --muted-foreground: var(--fx-text-muted);
+  --muted: var(--fx-l2-group);
+  --popover: var(--fx-raised);
+  --popover-foreground: var(--fx-text);
+  --border: var(--fx-stroke-base);
+  --primary: var(--fx-accent);
+  --fx-path: var(--fx-accent);
+  --fx-chart-1: var(--fx-flow-out);
+  --fx-chart-5: var(--fx-flow-in);
+}
+
+html[data-ui-theme="nex-hive"] [data-monitor-canvas] { background: radial-gradient(ellipse at 75% 8%, var(--hive-hero-end), transparent 76%), var(--topology-bg); }
+html[data-ui-theme="nex-hive"] [data-monitor-canvas]::before { background: var(--hive-honeycomb); opacity: var(--hive-honey-opacity); }
+html[data-ui-theme="nex-hive"] .topology-monitor-node { filter: none; }
+html[data-ui-theme="nex-hive"] :is(.topology-stage-tools, .topology-stage-zoom, .topology-stage-button, .topology-segment button) { color: var(--fx-text-secondary); }
+
+@media (min-width: 1024px) {
+  html[data-ui-theme="nex-hive"] .hive-overview-lead:has(> :nth-child(2)),
+  html[data-ui-theme="nex-hive"] .hive-overview-body { grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr); }
+  html[data-ui-theme="nex-hive"] .hive-overview-lead > #dashboard-attention,
+  html[data-ui-theme="nex-hive"] .hive-overview-body > section {
+    overflow: hidden;
+    border: 1px solid var(--fx-stroke-weak);
+    border-radius: var(--fx-radius-surface);
+    background: var(--fx-card-fill);
+  }
+  html[data-ui-theme="nex-hive"] .hive-overview :is(.hive-overview-lead, .hive-overview-body) > section > .fx-list-section-header { padding: 12px 14px 0; }
+  html[data-ui-theme="nex-hive"] .hive-overview :is(.hive-overview-lead, .hive-overview-body) > section > .fx-grouped-list { border: 0; border-radius: 0; }
+  html[data-ui-theme="nex-hive"] .dialog-overlay:has(+ .dialog-positioner > [data-rule-diagnosis]) {
+    --dialog-overlay-tint: rgb(0 0 0 / 12%);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-ui-theme="nex-hive"] .dialog-overlay:has(+ .dialog-positioner > [data-rule-diagnosis])::before,
+  html[data-ui-theme="nex-hive"] .dialog-overlay:has(+ .dialog-positioner > [data-rule-diagnosis])::after { display: none; }
+  html[data-ui-theme="nex-hive"] .dialog-positioner:has(> [data-rule-diagnosis]) {
+    place-items: start end;
+    --hive-diagnosis-top: clamp(5rem, 15svh, 9rem);
+    padding-top: var(--hive-diagnosis-top);
+  }
+  html[data-ui-theme="nex-hive"] .dialog-panel[data-rule-diagnosis] {
+    width: min(30rem, 48vw);
+    max-height: calc(100svh - var(--hive-diagnosis-top) - 1.5rem);
+    position: relative;
+  }
+  html[data-ui-theme="nex-hive"] .topology-graph-body:has(> .topology-monitor-detail) {
+    --hive-topology-detail-width: min(24rem, 36%);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--hive-topology-detail-width);
+  }
+  html[data-ui-theme="nex-hive"] .topology-graph-body > .topology-monitor-detail { position: static; width: auto; min-width: 0; box-shadow: none; }
+  html[data-ui-theme="nex-hive"] .topology-graph-body:has(> .topology-monitor-detail) > .topology-stage-zoom { right: calc(var(--hive-topology-detail-width) + 12px); }
+}
+
+@media (max-width: 767px) {
+  html[data-ui-theme="nex-hive"] .fx-tabbar { inset-inline: 12px; border-radius: 18px; background: var(--fx-glass-strong); }
+  html[data-ui-theme="nex-hive"] .fx-tabbar-item { border-radius: 12px; }
+  html[data-ui-theme="nex-hive"] .fx-tabbar-item > svg { width: 19px; height: 19px; }
+  html[data-ui-theme="nex-hive"] .fx-tabbar-item-active { color: var(--fx-accent); background: var(--fx-accent-soft); box-shadow: none; }
+  html[data-ui-theme="nex-hive"] .hive-hero { display: grid; gap: 12px; min-height: 0; padding: 15px; }
+  html[data-ui-theme="nex-hive"] .hive-hero-path { width: 100%; }
+  html[data-ui-theme="nex-hive"] .hive-hero-path > li { padding: 7px; }
+  html[data-ui-theme="nex-hive"] .hive-overview-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  html[data-ui-theme="nex-hive"] .hive-stat { gap: 6px; padding: 8px; }
+  html[data-ui-theme="nex-hive"] .hive-stat > svg { padding: 6px; }
+  html[data-ui-theme="nex-hive"] .hive-stat dd { font-size: 1.15rem; }
+  html[data-ui-theme="nex-hive"] .hive-overview .workspace-header-actions > button:first-child { display: none; }
+  html[data-ui-theme="nex-hive"] .dialog-panel[data-rule-diagnosis] { border-radius: 20px 20px 0 0; }
+}

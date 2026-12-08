@@ -5,7 +5,7 @@ import { DEFAULT_UI_THEME_PREVIEW, type UiThemePreview } from "@shared/uiThemePa
 import { useInstalledUiThemes } from "@/lib/installedUiThemes";
 
 /*
-  能选的界面主题：内置的三套在前，后面跟着这个面板上装着的主题包（装的先后）。
+  能选的界面主题：内置主题在前，后面跟着这个面板上装着的主题包（装的先后）。
   顶栏调色盘和设置 › 个性化 › 界面主题都用这一份，两边列出来的永远一样。
 */
 export type UiThemeOption = {
@@ -22,6 +22,7 @@ const BUILTIN_PREVIEWS: Record<string, UiThemePreview> = {
   classic: DEFAULT_UI_THEME_PREVIEW,
   pearl: { light: { page: "#f4f6f5", card: "#ffffff", accent: "#0e1116" }, dark: { page: "#161b1e", card: "#1f2629", accent: "#f4f6f5" } },
   "liquid-glass": { light: { page: "#dfe7f3", card: "#ffffff", accent: "#2563eb" }, dark: { page: "#111318", card: "#181c26", accent: "#3b82f6" } },
+  "nex-hive": { light: { page: "#f4efe6", card: "#fbf7ef", accent: "#864b15" }, dark: { page: "#171411", card: "#221d17", accent: "#f5ba70" } },
 };
 
 export function useUiThemeOptions(): UiThemeOption[] {
