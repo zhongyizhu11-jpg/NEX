@@ -1869,19 +1869,19 @@ function DashboardLayoutContent({
       {deepspaceTopNav ? null : (
       <Sidebar collapsible="icon" className="workspace-sidebar">
         {sidebarHasBrand ? (
-          <SidebarHeader className="fx-pearl-sidebar-header">
+          <SidebarHeader className={pearl ? "fx-pearl-sidebar-header" : "hive-sidebar-header"}>
             {isDesktopCollapsed ? (
-              <button type="button" onClick={toggleSidebar} className="fx-pearl-sidebar-logo-button" aria-label="展开导航" title={siteTitle}>
+              <button type="button" onClick={toggleSidebar} className={pearl ? "fx-pearl-sidebar-logo-button" : "hive-sidebar-logo-button"} aria-label="展开导航" title={siteTitle}>
                 {logoMark}
               </button>
             ) : (
               <>
-                <button type="button" className="fx-pearl-sidebar-brand" onClick={() => navigateFromSidebar("/")} title={siteTitle}>
+                <button type="button" className={pearl ? "fx-pearl-sidebar-brand" : "hive-sidebar-brand"} onClick={() => navigateFromSidebar("/")} title={siteTitle}>
                   {logoMark}
-                  <span className="fx-pearl-sidebar-title">{siteTitle}</span>
+                  <span className={pearl ? "fx-pearl-sidebar-title" : "hive-sidebar-title"}>{siteTitle}</span>
                 </button>
                 {!isMobile ? (
-                  <button type="button" onClick={toggleSidebar} className="fx-pearl-sidebar-toggle" aria-label="收起导航">
+                  <button type="button" onClick={toggleSidebar} className={pearl ? "fx-pearl-sidebar-toggle" : "hive-sidebar-toggle"} aria-label="收起导航">
                     <PanelLeft className="h-4 w-4" aria-hidden="true" />
                   </button>
                 ) : null}
@@ -2011,11 +2011,11 @@ function DashboardLayoutContent({
           {sidebarHasBrand ? (
             <DropdownMenu open={accountMenuOpen} onOpenChange={setAccountMenuOpen} modal={false}>
               <DropdownMenuTrigger asChild>
-                <button type="button" className="fx-pearl-user-card" title={accountDisplayName} aria-label={`账户：${accountDisplayName}`}>
-                  <UserAvatar user={user as any} className="fx-pearl-user-avatar shrink-0" />
-                  <span className="fx-pearl-user-text">
-                    <span className="fx-pearl-user-name">{accountDisplayName}</span>
-                    <span className="fx-pearl-user-role">{pearlAccountRole}</span>
+                <button type="button" className={pearl ? "fx-pearl-user-card" : "hive-user-card"} title={accountDisplayName} aria-label={`账户：${accountDisplayName}`}>
+                  <UserAvatar user={user as any} className={pearl ? "fx-pearl-user-avatar shrink-0" : "hive-user-avatar shrink-0"} />
+                  <span className={pearl ? "fx-pearl-user-text" : "hive-user-text"}>
+                    <span className={pearl ? "fx-pearl-user-name" : "hive-user-name"}>{accountDisplayName}</span>
+                    <span className={pearl ? "fx-pearl-user-role" : "hive-user-role"}>{pearlAccountRole}</span>
                   </span>
                 </button>
               </DropdownMenuTrigger>
