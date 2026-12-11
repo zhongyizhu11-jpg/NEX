@@ -8,7 +8,10 @@ import {
   YAxis,
 } from "recharts";
 
+import { useId } from "react";
+
 import { CHART_TRAFFIC_COLORS } from "@/lib/chartPalette";
+import type { TrafficChartPoint } from "@/features/dashboard/TrafficSurface";
 import { formatBytes } from "@shared/formatBytes";
 
 /*
@@ -24,7 +27,12 @@ import { formatBytes } from "@shared/formatBytes";
   一张排行 —— 见 features/dashboard/trafficRanking —— 环形图就没有人用了。）
 */
 
-function TrafficTooltipContent({ active, payload, label }: any) {
+function TrafficTooltipContent({ active, payload, label, colors = CHART_TRAFFIC_COLORS }: {
+  active?: boolean;
+  payload?: ReadonlyArray<{ payload?: TrafficChartPoint }>;
+  label?: string;
+  colors?: { in: string; out: string };
+}) {
   if (!active || !payload?.length) return null;
   const data = payload[0]?.payload;
   if (!data) return null;
@@ -33,12 +41,12 @@ function TrafficTooltipContent({ active, payload, label }: any) {
       <p className="mb-1.5 text-xs text-muted-foreground">{data.fullLabel || label}</p>
       <div className="space-y-1">
         <p className="flex items-center gap-1.5 text-xs tabular-nums">
-          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: CHART_TRAFFIC_COLORS.in }} />
+          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: colors.in }} />
           <span className="text-muted-foreground">入站</span>
           <span className="ml-auto font-semibold">{formatBytes(data.bytesIn)}</span>
         </p>
         <p className="flex items-center gap-1.5 text-xs tabular-nums">
-          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: CHART_TRAFFIC_COLORS.out }} />
+          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: colors.out }} />
           <span className="text-muted-foreground">出站</span>
           <span className="ml-auto font-semibold">{formatBytes(data.bytesOut)}</span>
         </p>
@@ -64,18 +72,21 @@ function ByteAxisTick({ x, y, payload }: { x?: number; y?: number; payload?: { v
   );
 }
 
-export function TrafficAreaChart({ chartData }: { chartData: any[] }) {
+export function TrafficAreaChart({ chartData, hive = false }: { chartData: TrafficChartPoint[]; hive?: boolean }) {
+  const gradientId = useId();
+  const colors = hive ? { out: "var(--fx-flow-out)", in: "var(--fx-flow-in)" } : CHART_TRAFFIC_COLORS;
+  const shaded = hive ? "out" : "in";
+  const inbound = <Area type="linear" dataKey="bytesIn" name="入站" stroke={colors.in} strokeWidth={2}
+    strokeDasharray={hive ? "5 2" : undefined} fill={hive ? "none" : `url(#${gradientId})`} dot={chartData.length === 1} isAnimationActive={!hive} />;
+  const outbound = <Area type={hive ? "linear" : "monotone"} dataKey="bytesOut" name="出站" stroke={colors.out}
+    strokeWidth={hive ? 2 : 1.5} fill={hive ? `url(#${gradientId})` : "none"} dot={chartData.length === 1} isAnimationActive={!hive} />;
   return (
     <ResponsiveContainer width="100%" height="100%">
       <AreaChart data={chartData} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
         <defs>
-          {/*
-            只有入站那条带一层浅浅的面：两条都铺满的话，重叠的地方糊成一块，
-            哪条在上面都分不清。出站只画线。
-          */}
-          <linearGradient id="trafficInGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" style={{ stopColor: CHART_TRAFFIC_COLORS.in, stopOpacity: 0.24 }} />
-            <stop offset="95%" style={{ stopColor: CHART_TRAFFIC_COLORS.in, stopOpacity: 0.02 }} />
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" style={{ stopColor: colors[shaded], stopOpacity: 0.24 }} />
+            <stop offset="95%" style={{ stopColor: colors[shaded], stopOpacity: 0.02 }} />
           </linearGradient>
         </defs>
         <CartesianGrid vertical={false} stroke="var(--fx-stroke-weak)" />
@@ -96,8 +107,8 @@ export function TrafficAreaChart({ chartData }: { chartData: any[] }) {
           allowDecimals={false}
         />
         <RTooltip content={<TrafficTooltipContent />} cursor={{ stroke: "var(--fx-stroke-strong)", strokeDasharray: "3 3" }} />
-        <Area type="monotone" dataKey="bytesIn" name="入站" stroke={CHART_TRAFFIC_COLORS.in} strokeWidth={2} fill="url(#trafficInGradient)" dot={false} />
-        <Area type="monotone" dataKey="bytesOut" name="出站" stroke={CHART_TRAFFIC_COLORS.out} strokeWidth={1.5} fill="none" dot={false} />
+        {inbound}
+        {outbound}
       </AreaChart>
     </ResponsiveContainer>
   );

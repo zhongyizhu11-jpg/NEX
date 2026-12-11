@@ -55,6 +55,8 @@ export function DiagnoseDialog({
   extraTabs,
   initialTab,
   actions,
+  hive = false,
+  management,
   children,
 }: {
   open: boolean;
@@ -85,6 +87,8 @@ export function DiagnoseDialog({
   initialTab?: DiagnoseTab;
   /** 精简布局：「导出故障包」「查看拓扑」这类和诊断同一件事的动作，放在底部、每一页都在。 */
   actions?: ReactNode;
+  hive?: boolean;
+  management?: ReactNode;
   /** 路径和每一段的结果（LinkTestProbeView）。 */
   children: ReactNode;
 }) {
@@ -137,14 +141,13 @@ export function DiagnoseDialog({
     : hasChecklist && !/max-w-(3xl|4xl|5xl|6xl)/.test(sizeClassName || "") ? "sm:max-w-2xl" : sizeClassName;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-rule-diagnosis={checklist?.kind === "rule" ? "" : undefined} className={cn(contentSize, "min-w-0")}>
+      <DialogContent data-hive-diagnosis={hive ? "" : undefined} data-rule-diagnosis={checklist?.kind === "rule" ? "" : undefined} className={cn(contentSize, "min-w-0")}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Stethoscope className="h-5 w-5" aria-hidden="true" />
-            诊断
+            {hive ? subjectName : <><Stethoscope className="h-5 w-5" aria-hidden="true" />诊断</>}
           </DialogTitle>
           <DialogDescription>
-            <span className="font-medium text-foreground">{subjectName}</span>
+            <span className={hive ? undefined : "font-medium text-foreground"}>{hive ? "规则诊断" : subjectName}</span>
             <span className="text-muted-foreground"> · {scope}</span>
           </DialogDescription>
         </DialogHeader>
@@ -176,15 +179,18 @@ export function DiagnoseDialog({
           <>
             {children}
 
-            <DiagnoseStatusLine testing={testing} testingNote={testingNote} lastRunAt={ranBefore ? lastRunAt : null} outcome={outcome} failureReason={failureReason} latencyNote={latencyNote} />
+            <div className={hive ? "hive-diagnosis-meta" : "contents"}>
+              <DiagnoseStatusLine testing={testing} testingNote={testingNote} lastRunAt={ranBefore ? lastRunAt : null} outcome={outcome} failureReason={failureReason} latencyNote={latencyNote} />
+              {management && <details className="hive-diagnosis-management"><summary>规则操作</summary><div>{management}</div></details>}
+            </div>
 
-            <DialogFooter className="gap-2">
+            <DialogFooter className={cn("gap-2", hive && "hive-diagnosis-footer")}>
               {actions ? <div className="flex flex-wrap items-center gap-2 sm:mr-auto">{actions}</div> : null}
               <Button onClick={onRun} disabled={testing} className="w-full min-w-0 gap-2 sm:w-auto sm:min-w-[112px]">
                 {testing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Stethoscope className="h-4 w-4" aria-hidden="true" />}
                 {/* 有「一键诊断」页时这一页叫延迟测试，按钮也跟着叫测试，免得两个「重新诊断」 */}
                 {hasChecklist
-                  ? (testing ? "测试中…" : ranBefore ? "重新测试" : "开始测试")
+                  ? (testing ? "测试中…" : hive || ranBefore ? "重新测试" : "开始测试")
                   : (testing ? "诊断中…" : ranBefore ? "重新诊断" : "开始诊断")}
               </Button>
             </DialogFooter>
@@ -212,18 +218,18 @@ function tunnelSpeedTestHref(tunnelId: number) {
  * （打开网络测试页的 iperf3 对拉、选好这条隧道 —— 和线路详情的「逐段测带宽」同一套测法、同一种结果）。
  * onLeave：跳去别的页之前把诊断框关掉。
  */
-export function DiagnoseSubjectActions({ kind, id, onLeave, speedTest = false }: { kind: FaultBundleKind; id: number; onLeave: () => void; speedTest?: boolean }) {
+export function DiagnoseSubjectActions({ kind, id, onLeave, speedTest = false, show = "all" }: { kind: FaultBundleKind; id: number; onLeave: () => void; speedTest?: boolean; show?: "all" | "topology" | "bundle" }) {
   const faultBundle = useFaultBundleExport();
   const [, setLocation] = useLocation();
   const go = (href: string) => { onLeave(); setLocation(href); };
   return (
     <>
-      <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={faultBundle.pending} onClick={() => { void faultBundle.exportBundle(kind, Number(id)); }}>
+      {show !== "topology" && <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={faultBundle.pending} onClick={() => { void faultBundle.exportBundle(kind, Number(id)); }}>
         <FileJson className="h-3.5 w-3.5" />导出故障包
-      </Button>
-      <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => go(`/topology?${TOPOLOGY_FOCUS_KEY[kind]}=${Number(id)}`)}>
+      </Button>}
+      {show !== "bundle" && <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => go(`/topology?${TOPOLOGY_FOCUS_KEY[kind]}=${Number(id)}`)}>
         <Network className="h-3.5 w-3.5" />查看拓扑
-      </Button>
+      </Button>}
       {speedTest && kind === "tunnel" ? (
         <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => go(tunnelSpeedTestHref(id))} data-testid="diagnose-speed-test">
           <Gauge className="h-3.5 w-3.5" />测带宽

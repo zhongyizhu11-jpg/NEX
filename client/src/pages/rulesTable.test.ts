@@ -28,7 +28,10 @@ test("一个数组、精简只换几列：标准是流量列 + 开关列；精�
   assert.match(source, /\.\.\.\(compactLayout \? \[\] : \[\{\s*key: "enabled"/, "精简下没有单独的开关列");
   assert.match(source, /cell: \(rule\) => compactLayout \? \(\s*<div[^>]*>\s*\{renderRuleEnabledSwitch\(rule\)\}\s*\{renderRuleActions\(rule, false, true\)\}/, "精简下开关和编辑 / ··· 在操作列里排一起，诊断进菜单");
   assert.match(source, /primary=\{tableCompact\s*\? \(readOnly \? \[\] : \[editAction\]\)/);
-  assert.doesNotMatch(source, /key: "status",\s*width: \d+,\s*head: "状态"/);
+  const hiveColumns = source.slice(source.indexOf("const hiveDesktopColumns = ["), source.indexOf("const shownRuleTableColumns = hive ?"));
+  const statusColumn = /key: "status",\s*width: \d+,\s*head: "状态"/;
+  assert.match(hiveColumns, statusColumn, "Hive 预览只在自己的紧凑表格放状态列");
+  assert.doesNotMatch(source.replace(hiveColumns, ""), statusColumn);
   assert.doesNotMatch(source, /<TableHead[^>]*>状态<\/TableHead>/, "表头不再手写");
 });
 

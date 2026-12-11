@@ -19,7 +19,7 @@ test("转发页：精简 + 桌面强制表格（3D 图除外），视图按钮�
   assert.match(source, /\.\.\.\(compactLayout \|\| hive \? \[\] : \[\s*\{ value: "compact" as const, label: "精简卡片"/);
   assert.match(source, /readStoredViewMode<RuleViewMode>\(HIVE_RULE_VIEW_MODE_STORAGE_KEY, \["table", "globe"\], "table"\)/);
   assert.match(source, /setViewMode: hive \? setHiveViewMode : setViewMode/);
-  assert.match(source, /data-fx-std-page=\{compactLayout \? undefined : ""\} data-fx-compact-page=\{compactLayout \? "" : undefined\}/);
+  assert.match(source, /data-fx-std-page=\{compactLayout && !hive \? undefined : ""\} data-fx-compact-page=\{compactLayout && !hive \? "" : undefined\}/);
 });
 
 test("转发页手机行：地址行右端固定是延迟，没测过写「未测试」（标准卡片照旧留空）", () => {
@@ -66,9 +66,9 @@ test("规则表精简：入口地址写全不截（不再只写端口），列�
 
 test("链路页：精简 + 桌面隧道和转发链 / 组的卡片都换成表；视图按钮里没有卡片那档", () => {
   const source = read("Tunnels.tsx");
-  assert.match(source, /const forceTable = compactLayout && !isMobile;/);
-  assert.match(source, /const viewMode: TunnelViewMode = forceTable && preferredViewMode === "card" \? "table" : preferredViewMode;/);
-  assert.match(source, /const chainViewMode: TunnelViewMode = forceTable && preferredChainViewMode === "card" \? "table" : preferredChainViewMode;/);
+  assert.match(source, /const forceTable = !isHive && compactLayout && !isMobile;/);
+  assert.match(source, /const viewMode: TunnelViewMode = isHive \? hiveTunnelViewMode : forceTable && preferredViewMode === "card" \? "table" : preferredViewMode;/);
+  assert.match(source, /const chainViewMode: TunnelViewMode = isHive \? hiveChainViewMode : forceTable && preferredChainViewMode === "card" \? "table" : preferredChainViewMode;/);
   assert.match(source, /\.\.\.\(forceTable \? \[\] : \[\{ value: "card" as const, label: "卡片视图"/);
   assert.match(source, /data-fx-std-page=\{compactLayout \? undefined : ""\} data-fx-compact-page=\{compactLayout \? "" : undefined\}/);
 });

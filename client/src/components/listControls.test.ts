@@ -36,7 +36,10 @@ test("三页的分类条都包在 fx-tabs-row 里，手机上带 SearchToggle，
 test("四个主页面的根上带 data-fx-std-page（标准下有、精简下没有），整页按原来的标准画", () => {
   for (const file of ["Rules.tsx", "Hosts.tsx", "Tunnels.tsx", "Home.tsx"]) {
     const source = fs.readFileSync(path.resolve(import.meta.dirname, "../pages", file), "utf8");
-    assert.match(source, /data-fx-std-page=\{compactLayout \? undefined : ""\}/, `${file} 的页面根要带 data-fx-std-page`);
+    const standardPage = file === "Rules.tsx"
+      ? /data-fx-std-page=\{compactLayout && !hive \? undefined : ""\}/
+      : /data-fx-std-page=\{compactLayout \? undefined : ""\}/;
+    assert.match(source, standardPage, `${file} 的页面根要带 data-fx-std-page`);
   }
 });
 
@@ -58,4 +61,12 @@ test("手机「更多」页：系统设置的分区直接列出来（和设置�
   const settings = fs.readFileSync(path.resolve(import.meta.dirname, "../pages/Settings.tsx"), "utf8");
   assert.match(settings, /from "\.\/settingsSections"/);
   assert.match(settings, /new URLSearchParams\(window\.location\.search\)\.has\("tab"\)/, "带 ?tab= 进来直接进分区");
+});
+
+
+test("Hive 规则在手机保持搜索栏展开，更多操作放在搜索栏右侧", () => {
+  const source = pages.find(([file]) => file === "Rules.tsx")![1];
+  assert.match(source, /const showSearchRow = hive \|\| !collapsePhoneSearch/);
+  assert.match(source, /!hive && collapsePhoneSearch \? \(\s*<SearchToggle/);
+  assert.match(source, /action=\{hive\s*\? ruleOverflowMenu\("outline", true\)/);
 });

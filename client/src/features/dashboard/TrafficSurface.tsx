@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { ListSection } from "@/components/ios/GroupedList";
 import { Metric, MetricGroup } from "@/components/entity/Metric";
@@ -55,6 +55,7 @@ export function TrafficSurface({
   breakdown,
   breakdownLoading,
   showRanking = true,
+  hive = false,
   totals,
   totalsLoading,
   chartError,
@@ -68,6 +69,7 @@ export function TrafficSurface({
   breakdown: TrafficBreakdown | null | undefined;
   breakdownLoading: boolean;
   showRanking?: boolean;
+  hive?: boolean;
   totals: { totalTrafficIn?: number; totalTrafficOut?: number } | null | undefined;
   totalsLoading: boolean;
   /** 走势没读到时放在图的位置（不是「暂无流量数据」） */
@@ -83,6 +85,47 @@ export function TrafficSurface({
   const cumulativeReady = !(totalsLoading && !totals) && !totalsError;
   // 挂上就预取图表库（effect 在首屏画完之后才跑）；取不到时 lazy 渲染那一下会再取、再报错
   useEffect(() => { void loadTrafficCharts().catch(() => {}); }, []);
+
+  const [hiveHours, setHiveHours] = useState(24);
+  const [showHiveTable, setShowHiveTable] = useState(false);
+  if (hive) {
+    const points = chartData.slice(-hiveHours);
+    const inBytes = points.reduce((sum, point) => sum + point.bytesIn, 0);
+    const outBytes = points.reduce((sum, point) => sum + point.bytesOut, 0);
+    return (
+      <section className="hive-home-card hive-home-traffic" aria-labelledby="hive-traffic-title">
+        <header className="hive-home-card-head">
+          <h2 id="hive-traffic-title">流量趋势</h2>
+          <select aria-label="流量趋势时间范围" value={hiveHours} onChange={(event) => setHiveHours(Number(event.target.value))}>
+            {[24, 12, 6].map((hours) => <option key={hours} value={hours}>{hours} 小时</option>)}
+          </select>
+        </header>
+        <div className="hive-traffic-summary">
+          <div className="hive-traffic-value"><strong>{recentBytes === undefined ? "—" : formatBytes(inBytes + outBytes)}</strong><span>累计流量</span></div>
+          <div className="hive-traffic-legend" aria-label="流量图例">
+            <span><i aria-hidden="true" />出站</span>
+            <span><i aria-hidden="true" />入站</span>
+            <button type="button" aria-expanded={showHiveTable} aria-controls="hive-traffic-data" onClick={() => setShowHiveTable((show) => !show)}>数据表</button>
+          </div>
+        </div>
+        <div className="hive-traffic-plot" data-fx-chart="traffic">
+          {chartLoading && !points.length ? <Skeleton className="h-full w-full" />
+            : !points.length ? chartError ?? <p className="hive-home-empty">暂无流量数据</p>
+            : <Suspense fallback={<Skeleton className="h-full w-full" />}><TrafficAreaChart chartData={points} hive /></Suspense>}
+        </div>
+        <div id="hive-traffic-data" className="hive-traffic-details" hidden={!showHiveTable}>
+          <MetricGroup columns={2}>
+            <Metric size="inline" label="累计入站" value={cumulativeReady ? formatBytes(totals?.totalTrafficIn ?? 0) : "—"} />
+            <Metric size="inline" label="累计出站" value={cumulativeReady ? formatBytes(totals?.totalTrafficOut ?? 0) : "—"} />
+          </MetricGroup>
+          {totalsError}
+          {points.length > 0 && <table><thead><tr><th scope="col">时间</th><th scope="col">出站</th><th scope="col">入站</th></tr></thead>
+            <tbody>{points.map((point, index) => <tr key={index}><th scope="row">{point.fullLabel}</th><td>{formatBytes(point.bytesOut)}</td><td>{formatBytes(point.bytesIn)}</td></tr>)}</tbody>
+          </table>}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <ListSection header="流量 · 近 24H">

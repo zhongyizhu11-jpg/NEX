@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Crosshair, ExternalLink, Maximize2, Minus, Move, Network, PenLine, Plus, RefreshCw, RotateCcw, Search, X, XCircle } from "lucide-react";
+import { Crosshair, ExternalLink, LayoutGrid, ListFilter, Maximize2, Minus, Move, Network, PenLine, Plus, RefreshCw, RotateCcw, Route, Search, Waypoints, X, XCircle } from "lucide-react";
 import { useLocation, useSearch } from "wouter";
 
 import DataSectionError from "@/components/DataSectionError";
@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useUiTheme } from "@/hooks/useUiTheme";
 import { useIsMobile } from "@/hooks/useMobile";
 import { pollingInterval } from "@/lib/polling";
 import { trpc } from "@/lib/trpc";
@@ -175,15 +176,17 @@ export default function TopologyPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const isMobile = useIsMobile();
+  const hive = useUiTheme() === "nex-hive";
   const search = useSearch();
   const [, setLocation] = useLocation();
   const focus = useMemo(() => parseTopologyFocus(search), [search]);
   const [ownerFilter, setOwnerFilter] = useState<string>("all");
-  const [statusFilter, setStatusFilter] = useState<TopologyStatus | null>(null);
+  const [statusFilter, setStatusFilter] = useState<TopologyStatus | "attention" | null>(null);
   const [lineStyle, setLineStyle] = useState<"curve" | "elbow">(() => readStoredBool(LINE_STYLE_STORAGE_KEY, false) ? "elbow" : "curve");
   const [zoom, setZoom] = useState(1);
   const [editingLayout, setEditingLayout] = useState(false);
-  const layoutKey = `forwardx.topology.positions.${user?.id ?? "guest"}.${ownerFilter}`;
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const layoutKey = `forwardx.topology.positions.${user?.id ?? "guest"}.${ownerFilter}${hive ? isMobile ? ".hive-mobile" : ".hive-desktop" : ""}`;
   const storedOffsets = useMemo(() => readNodeOffsets(layoutKey), [layoutKey]);
   const [layoutEdit, setLayoutEdit] = useState<{ key: string; offsets: NodeOffsets } | null>(null);
   const offsets = layoutEdit?.key === layoutKey ? layoutEdit.offsets : storedOffsets;
@@ -217,13 +220,15 @@ export default function TopologyPage() {
   );
   const visible = useMemo(() => {
     if (!statusFilter) return filtered;
-    const edges = filtered.edges.filter((edge) => edge.status === statusFilter);
+    const edges = filtered.edges.filter((edge) => statusFilter === "attention" ? edge.status === "degraded" || edge.status === "failed" : edge.status === statusFilter);
     const nodeIds = new Set(edges.flatMap((edge) => [edge.from, edge.to]));
     return { edges, nodes: filtered.nodes.filter((node) => nodeIds.has(node.id)) };
   }, [filtered, statusFilter]);
-  const alignedLayout = useMemo(() => layoutTopology(visible.nodes, visible.edges, {
-    nodeWidth: 180, nodeHeight: 53, columnGap: 113, rowGap: 27, margin: 24,
-  }), [visible]);
+  const alignedLayout = useMemo(() => layoutTopology(visible.nodes, visible.edges, hive
+    ? isMobile
+      ? { nodeWidth:79, nodeHeight:36, columnGap:12, rowGap:visible.nodes.length > 12 ? 22 : 55, margin:4 }
+      : { nodeWidth:145, nodeHeight:50, columnGap:69, rowGap:visible.nodes.length > 12 ? 27 : 80, margin:20 }
+    : { nodeWidth:180, nodeHeight:53, columnGap:113, rowGap:27, margin:24 }), [visible, hive, isMobile]);
   const layout = useMemo(() => {
     const clampPosition = (value: number, max: number) => Math.max(0, Math.min(value, max));
     const nodes = new Map([...alignedLayout.nodes].map(([id, box]) => {
@@ -256,8 +261,9 @@ export default function TopologyPage() {
   };
   const nodeById = useMemo(() => new Map(visible.nodes.map((node) => [node.id, node])), [visible.nodes]);
   const columnLabels = useMemo(
-    () => topologyColumnLabels(layout.layers, (id) => nodeById.get(id) || { kind: "host" }),
-    [layout, nodeById],
+    () => topologyColumnLabels(layout.layers, (id) => nodeById.get(id) || { kind: "host" }).map((label) =>
+      hive && label === "中转" ? "入口 / 中转" : hive && label === "出口 / 落地" ? "出口" : label),
+    [layout, nodeById, hive],
   );
   const ruleById = useMemo(() => new Map((graph?.rules || []).map((rule) => [rule.id, rule])), [graph]);
   const tunnelById = useMemo(() => new Map((graph?.tunnels || []).map((tunnel) => [tunnel.id, tunnel])), [graph]);
@@ -318,6 +324,14 @@ export default function TopologyPage() {
   const groupHref = (group: TopologyGroupRef) => (isAdmin ? `/tunnels?tab=${GROUP_SECTION_BY_MODE[group.groupMode] || "groups"}&q=${encodeURIComponent(group.name)}` : null);
 
   const selectedNode = selection?.type === "node" ? nodeById.get(selection.id) : undefined;
+  const initializedHiveInspector = useRef(false);
+  useEffect(() => {
+    if (!hive || view !== "graph" || focusType || statusFilter || !visible.edges.length || initializedHiveInspector.current) return;
+    initializedHiveInspector.current = true;
+    const edge = visible.edges.find((candidate) => candidate.status === "running" && candidate.tunnelId && candidate.latencyMs !== null)
+      ?? visible.edges.find((candidate) => candidate.status === "running" && candidate.latencyMs !== null);
+    if (edge) setSelection((current) => current ?? { type: "edge", id: edge.id });
+  }, [focusType, hive, statusFilter, view, visible.edges]);
   const selectedEdge = selection?.type === "edge" ? visible.edges.find((edge) => edge.id === selection.id) : undefined;
   const panelRuleIds = selectedNode?.ruleIds || selectedEdge?.ruleIds || [];
   const panelTunnelIds = selectedNode ? selectedNode.tunnelIds : selectedEdge?.tunnelId ? [selectedEdge.tunnelId] : [];
@@ -344,6 +358,11 @@ export default function TopologyPage() {
                 {selectedNode.online === null ? "" : selectedNode.online ? " · 在线" : " · 离线"}
               </p>
             </>
+          ) : selectedEdge && hive ? (
+            <>
+              <h2 className="hive-topology-inspector-title">{nodeById.get(selectedEdge.from)?.label} → {nodeById.get(selectedEdge.to)?.label}</h2>
+              <p className="hive-topology-inspector-subtitle">{TOPOLOGY_EDGE_KIND_LABELS[selectedEdge.kind]}{selectedEdge.protocol ? ` · ${selectedEdge.protocol === "both" ? "TCP + UDP" : selectedEdge.protocol.toUpperCase()}` : ""}</p>
+            </>
           ) : selectedEdge ? (
             <>
               <p className="truncate text-base font-semibold">{TOPOLOGY_EDGE_KIND_LABELS[selectedEdge.kind]}{selectedEdge.label ? ` · ${selectedEdge.label}` : ""}</p>
@@ -364,14 +383,19 @@ export default function TopologyPage() {
         </Button>
       </div>
       <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain pb-2">
-        {selectedEdge ? (
+        {selectedEdge && hive ? (
+          <div className="hive-topology-latency" data-status={selectedEdge.status}>
+            <div><span>当前延迟</span><strong>{selectedEdge.latencyMs == null ? "—" : `${Math.round(selectedEdge.latencyMs)} ms`}</strong></div>
+            <span className="hive-topology-chip" data-status={selectedEdge.status}><i aria-hidden="true" />{MONITOR_STATUS[selectedEdge.status]}</span>
+          </div>
+        ) : selectedEdge ? (
           <dl className="topology-edge-metrics mx-2 grid grid-cols-3 gap-2 rounded-lg border border-border p-2.5" data-status={selectedEdge.status}>
             <LinkMetric label="状态" value={MONITOR_STATUS[selectedEdge.status]} emphasize />
             <LinkMetric label="当前延迟" value={selectedEdge.latencyMs == null ? "—" : `${Math.round(selectedEdge.latencyMs)} ms`} />
             <LinkMetric label="实时流量" value={selectedEdge.rateBps == null ? "—" : formatEdgeRate(selectedEdge.rateBps)} />
           </dl>
         ) : null}
-        {historySource ? <TopologyLatencyHistory key={`${historySource.type}:${historySource.id}`} source={historySource} /> : null}
+        {historySource ? <TopologyLatencyHistory key={`${historySource.type}:${historySource.id}`} source={historySource} hive={hive} /> : null}
         {panelRuleIds.length > 0 ? (
           <PanelSection title={`转发规则 · ${panelRuleIds.length}`}>
             {panelRuleIds.map((id) => ruleById.get(id)).filter((rule): rule is TopologyRuleRef => !!rule).map((rule) => (
@@ -431,16 +455,51 @@ export default function TopologyPage() {
     </div>
   ) : null;
 
+  const zoomControls = (
+    <div className={cn("topology-stage-zoom flex items-center gap-0.5 rounded-lg border p-1", !hive && "absolute bottom-3 right-3")}>
+                <button type="button" className="topology-stage-button" aria-label="缩小" onClick={() => canvasRef.current?.zoomBy(0.8)}><Minus className="h-4 w-4" /></button>
+                {hive ? <button type="button" className="hive-topology-zoom-value" aria-label={`当前缩放 ${Math.round(zoom * 100)}%，适应画布`} onClick={() => canvasRef.current?.fit()}>{Math.round(zoom * 100)}%</button> :
+                  <span className="w-11 text-center font-mono text-xs tabular-nums">{Math.round(zoom * 100)}%</span>}
+                <button type="button" className="topology-stage-button" aria-label="放大" onClick={() => canvasRef.current?.zoomBy(1.25)}><Plus className="h-4 w-4" /></button>
+                <button type="button" className="topology-stage-button" aria-label="适应窗口" title="适应窗口" onClick={() => canvasRef.current?.fit()}><Maximize2 className="h-4 w-4" /></button>
+    </div>
+  );
+
+  const toggleLineStyle = () => {
+    const style = lineStyle === "curve" ? "elbow" : "curve";
+    setLineStyle(style);
+    store(LINE_STYLE_STORAGE_KEY, style === "elbow" ? "1" : "0");
+  };
+  const statusControls = (
+          <div className={cn("flex flex-wrap gap-1.5", hive && "hive-topology-statuses")} role="group" aria-label="按链路状态筛选">
+            {MONITOR_STATUSES.map((status) => (
+              <button key={status} type="button" data-status={status} className="topology-status-filter" aria-pressed={statusFilter === status} onClick={() => {
+                setStatusFilter((current) => current === status ? null : status);
+                setSelection(null);
+              }}>
+                <span className="topology-state" data-status={status}>{MONITOR_STATUS[status]}</span>
+                <strong className="font-mono text-xs tabular-nums">{graph ? counts[status] : "—"}</strong>
+              </button>
+            ))}
+          </div>
+  );
   const owners = graph?.owners || [];
 
   return (
     <div className="flex min-w-0 flex-col gap-4" data-topology-monitor="">
       <WorkspaceHeader
         title="网络拓扑"
-        description="查看从入口到目标的链路、延迟和实时流量。"
+        description={hive ? undefined : "查看从入口到目标的链路、延迟和实时流量。"}
+        status={hive && graph ? `${visible.nodes.length} 个节点 · ${visible.edges.length} 条连线` : undefined}
+        actions={hive && view === "graph" ? <>
+          <Button variant="outline" onClick={resetLayout} disabled={!visible.nodes.length}><LayoutGrid aria-hidden="true" />自动排列</Button>
+          {!isMobile && <Button variant="outline" disabled={graphQuery.isFetching} onClick={() => void graphQuery.refetch()}><RefreshCw aria-hidden="true" />刷新</Button>}
+        </> : undefined}
       />
 
-      <div className="inline-flex h-9 w-full items-center gap-0.5 self-start rounded-md bg-[var(--fx-l3-control-fill)] p-[3px] sm:w-auto" role="tablist" aria-label="怎么看" data-testid="topology-view-switch">
+      <div className={hive ? "hive-topology-control-area" : "contents"}>
+      <div className={hive ? "hive-topology-primary" : "contents"}>
+      <div className={cn("topology-view-tabs inline-flex h-9 w-full items-center gap-0.5 self-start rounded-md bg-[var(--fx-l3-control-fill)] p-[3px] sm:w-auto", hive && "hive-topology-tabs")} role="tablist" aria-label="怎么看" data-testid="topology-view-switch">
         {([["graph", "拓扑图"], ["lines", "我的线路"]] as const).map(([value, label]) => (
           <button
             key={value}
@@ -453,9 +512,18 @@ export default function TopologyPage() {
               view === value && "bg-[image:var(--fx-primary-gradient)] font-semibold text-[var(--fx-primary-text)] hover:text-[var(--fx-primary-text)]",
             )}
           >
-            {label}
+            {hive && (value === "graph" ? <Network aria-hidden="true" /> : <Route aria-hidden="true" />)}{label}
           </button>
         ))}
+      </div>
+
+      {hive && view === "graph" && <button type="button" className="hive-topology-filter-toggle" aria-controls="hive-topology-advanced" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}><ListFilter aria-hidden="true" />全部类型</button>}
+      </div>
+      {hive && view === "graph" && <div className="hive-topology-quick" role="group" aria-label="快速筛选链路">
+        <button type="button" className="hive-topology-chip" data-status="running" aria-pressed={statusFilter === "running"} onClick={() => { setStatusFilter((value) => value === "running" ? null : "running"); setSelection(null); }}><i aria-hidden="true" />正常 <strong className="sr-only">{graph ? counts.running : "—"}</strong></button>
+        <button type="button" className="hive-topology-chip" data-status="attention" aria-pressed={statusFilter === "attention"} onClick={() => { setStatusFilter((value) => value === "attention" ? null : "attention"); setSelection(null); }}><i aria-hidden="true" />待处理 <strong className="sr-only">{graph ? counts.degraded + counts.failed : "—"}</strong></button>
+        <Button variant="outline" size="sm" onClick={toggleLineStyle}><Waypoints aria-hidden="true" />{lineStyle === "curve" ? "平滑曲线" : "直角折线"}</Button>
+      </div>}
       </div>
 
       {view === "lines" ? (
@@ -480,19 +548,11 @@ export default function TopologyPage() {
       ) : (
       <>
 
+
+      <div id={hive ? "hive-topology-advanced" : undefined} className={hive ? "hive-topology-filters" : "contents"} hidden={hive && !filtersOpen}>
       <div className="flex flex-col gap-2" data-testid="topology-toolbar">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="按链路状态筛选">
-            {MONITOR_STATUSES.map((status) => (
-              <button key={status} type="button" data-status={status} className="topology-status-filter" aria-pressed={statusFilter === status} onClick={() => {
-                setStatusFilter((current) => current === status ? null : status);
-                setSelection(null);
-              }}>
-                <span className="topology-state" data-status={status}>{MONITOR_STATUS[status]}</span>
-                <strong className="font-mono text-xs tabular-nums">{graph ? counts[status] : "—"}</strong>
-              </button>
-            ))}
-          </div>
+          {statusControls}
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             {graphQuery.dataUpdatedAt ? <span className="tabular-nums">更新于 {new Date(graphQuery.dataUpdatedAt).toLocaleTimeString()}</span> : null}
             <Button variant="outline" size="sm" className="h-8" disabled={graphQuery.isFetching} onClick={() => void graphQuery.refetch()}>
@@ -517,6 +577,7 @@ export default function TopologyPage() {
             ) : null}
           </div>
           <div className="flex items-center gap-3">
+            {hive && <Button type="button" variant="outline" size="sm" aria-pressed={editingLayout} onClick={() => setEditingLayout((value) => !value)}><Move aria-hidden="true" />{editingLayout ? "完成布局" : "拖拽布局"}</Button>}
             {isAdmin ? (
               <Select value={ownerFilter} onValueChange={(value) => { setOwnerFilter(value); setSelection(null); setEditingLayout(false); }}>
                 <SelectTrigger aria-label="按用户筛选" className="h-8 w-full text-xs sm:w-[170px]">
@@ -566,10 +627,11 @@ export default function TopologyPage() {
           </div>
         ) : null}
       </div>
+      </div>
 
-      <div className="relative min-w-0">
+      <div className={cn("relative min-w-0", hive && "hive-topology-work", hive && panel && !isMobile && "hive-topology-with-detail")}>
         <div ref={stageRef} className="topology-stage overflow-hidden rounded-xl border border-border" data-testid="topology-stage">
-          {visible.nodes.length > 0 ? (
+          {!hive && visible.nodes.length > 0 ? (
             <div className="topology-stage-tools flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
               <span className="font-mono text-xs tabular-nums">{visible.nodes.length} 节点 · {visible.edges.length} 连线</span>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -584,12 +646,13 @@ export default function TopologyPage() {
                 <button type="button" className="topology-stage-button" aria-pressed={editingLayout} onClick={() => setEditingLayout((value) => !value)}>
                   <Move className="h-3.5 w-3.5" />{editingLayout ? "完成布局" : "拖拽布局"}
                 </button>
-                {editingLayout || Object.keys(offsets).length > 0 ? (
+                {!hive && (editingLayout || Object.keys(offsets).length > 0) ? (
                   <button type="button" className="topology-stage-button" onClick={resetLayout}><RotateCcw className="h-3.5 w-3.5" />自动排版</button>
                 ) : null}
               </div>
             </div>
           ) : null}
+          {hive && visible.nodes.length > 0 && <div className="hive-topology-band"><span>入口组 → 出口目标</span>{zoomControls}</div>}
           {graphQuery.isError && !graph ? (
             <DataSectionError label="网络拓扑" error={graphQuery.error} onRetry={() => graphQuery.refetch()} retrying={graphQuery.isFetching} />
           ) : !graph ? (
@@ -609,10 +672,13 @@ export default function TopologyPage() {
                 edges={visible.edges}
                 layout={layout}
                 monitor
+                presentation={hive ? "hive" : undefined}
+                nodeCaption={hive ? (node) => node.sublabel || topologyRoleText(node) : undefined}
+                compact={hive && isMobile}
                 lineStyle={lineStyle}
                 onScaleChange={setZoom}
                 onMoveNode={editingLayout ? moveNode : undefined}
-                topInset={29}
+                topInset={hive && visible.nodes.length <= 12 ? 12 : 29}
                 columnLabels={columnLabels}
                 highlight={highlight}
                 selectedId={selection?.id || null}
@@ -620,15 +686,10 @@ export default function TopologyPage() {
                 onSelectNode={(node) => setSelection({ type: "node", id: node.id })}
                 onSelectEdge={(edge) => setSelection({ type: "edge", id: edge.id })}
                 onClearSelection={() => setSelection(null)}
-                className="h-[56svh] min-h-[330px] w-full lg:h-[min(58svh,640px)]"
+                className={cn("w-full", hive ? "h-[285px] md:h-[414px]" : "h-[56svh] min-h-[330px] lg:h-[min(58svh,640px)]")}
               />
-              <div className="topology-stage-zoom absolute bottom-3 right-3 flex items-center gap-0.5 rounded-lg border p-1">
-                <button type="button" className="topology-stage-button" aria-label="缩小" onClick={() => canvasRef.current?.zoomBy(0.8)}><Minus className="h-4 w-4" /></button>
-                <span className="w-11 text-center font-mono text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
-                <button type="button" className="topology-stage-button" aria-label="放大" onClick={() => canvasRef.current?.zoomBy(1.25)}><Plus className="h-4 w-4" /></button>
-                <button type="button" className="topology-stage-button" aria-label="适应窗口" title="适应窗口" onClick={() => canvasRef.current?.fit()}><Maximize2 className="h-4 w-4" /></button>
-              </div>
-              {panel && !isMobile ? (
+              {!hive && zoomControls}
+              {panel && !isMobile && !hive ? (
                 <aside aria-label="拓扑详情" className="topology-monitor-detail absolute inset-y-0 right-0 z-20 flex w-[min(100%,23rem)] flex-col border-l border-border bg-card p-3 shadow-xl">
                   {panel}
                 </aside>
@@ -640,12 +701,15 @@ export default function TopologyPage() {
               <span className="topology-state" data-status="running">正常</span>
               <span className="topology-state" data-status="degraded">告警</span>
               <span className="topology-state" data-status="failed">异常</span>
-              <span>细虚线 · 备用</span><span>长虚线 · 手动标注</span><span>流动光点 · 有流量</span>
+              {hive ? <span title="细虚线表示备用；长虚线表示手动标注；流动光点表示有流量">虚线 · 备用路径</span> : <><span>细虚线 · 备用</span><span>长虚线 · 手动标注</span><span>流动光点 · 有流量</span></>}
             </div>
           ) : null}
         </div>
+        {panel && !isMobile && hive ? <aside className="hive-topology-inline hive-topology-inspector" aria-label="拓扑详情">{panel}</aside> : null}
       </div>
+      {panel && isMobile && hive ? <aside className="hive-topology-inline" aria-label="拓扑详情">{panel}</aside> : null}
       <TopologyLinkCards
+        hive={hive}
         edges={visible.edges}
         nodes={nodeById}
         selectedId={selectedEdge?.id}
@@ -656,7 +720,7 @@ export default function TopologyPage() {
         }}
       />
 
-      {panel && isMobile ? (
+      {panel && isMobile && !hive ? (
         <div
           className="fixed inset-x-0 z-40 flex max-h-[55svh] flex-col rounded-t-2xl border-t border-border bg-card px-2 pb-3 pt-2 shadow-[0_-8px_24px_rgba(0,0,0,0.12)]"
           style={{ bottom: "var(--forwardx-mobile-bottom-inset, 0px)" }}

@@ -6,6 +6,8 @@ import WorkspaceHeader from "@/components/WorkspaceHeader";
 import { InlineLinkCreator } from "@/features/links/InlineLinkCreator";
 import { describeLinkKind, linkKindForRouteMode, linkKindRequiresAdmin } from "@/features/links/inlineLinkDraft";
 import FilterToolbar from "@/components/FilterToolbar";
+import { HiveRuleToolbar } from "@/features/rules/HiveRuleToolbar";
+import "@/features/rules/hiveRules.css";
 import { SearchToggle } from "@/components/ListControls";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useLastShown } from "@/components/useDialogTarget";
@@ -121,7 +123,7 @@ import { forwardRuleFormBlocker, isAdvancedSectionBlocker, isForwardRuleSourcePo
 import { describePortPolicy, portPolicyFrom } from "@shared/portPolicy";
 import { PORT_RANGE_FORWARD_TYPES, forwardTypeSupportsPortRange, formatRuleTargetPort, isPortRangeRule, parsePortSpec, portRangeUnsupportedReason, ruleSourcePortEnd } from "@shared/portRange";
 import { RuleBatchAddDialog } from "@/components/rules/RuleBatchAddDialog";
-import { Plus, ArrowRightLeft, ArrowRight, Filter, CheckCircle2, ChevronDown, ChevronRight, XCircle, Loader2, Shuffle, AlertCircle, Copy, Search, Network, ClipboardCopy, ListPlus, Layers3, LayoutGrid, List, Rows3, GitBranch, Globe, RotateCcw, X, Check, Folder, FolderCog } from "lucide-react";
+import { Plus, ArrowRightLeft, ArrowRight, Filter, CheckCircle2, ChevronDown, ChevronRight, XCircle, Loader2, Shuffle, AlertCircle, Copy, Search, Network, ClipboardCopy, ListPlus, Layers3, LayoutGrid, List, Rows3, GitBranch, Globe, RotateCcw, X, Check, Folder, FolderCog, Settings2, Stethoscope } from "lucide-react";
 
 import { FORWARD_TYPES, FORWARD_TYPE_LABELS, formatForwardRuleProtocol, type ForwardType, type ForwardProtocolKey } from "@shared/forwardTypes";
 import { ruleLatencyProbeMethodForRule } from "@shared/latencyProbe";
@@ -724,6 +726,7 @@ export type RuleCardUi = {
   protocolUnsupportedLabel: (protocolKey: ForwardProtocolKey | null | undefined) => string;
   getRuleTransferDisplay: (rule: RuleCardRule) => RuleTransferDisplay;
   getRuleHopNames: (rule: RuleCardRule) => string[];
+  getRuleEntryLabel: (rule: RuleCardRule) => string;
   getRuleResourceName: (rule: RuleCardRule) => string;
   getRuleOwnerName: (rule: RuleCardRule) => string;
   renderAdminManagedBadge: (rule: RuleCardRule) => ReactNode;
@@ -734,7 +737,8 @@ export type RuleCardUi = {
   renderTunnelFxpIssueBadge: (rule: RuleCardRule) => ReactNode;
   renderSubscriptionBadge: (rule: RuleCardRule) => ReactNode;
   renderSubscriptionMark: (rule: RuleCardRule) => ReactNode;
-  renderRuleActions: (rule: RuleCardRule) => ReactNode;
+  renderRuleActions: (rule: RuleCardRule, details?: { open: boolean; toggle: () => void }) => ReactNode;
+  openRuleDiagnosis: (rule: RuleCardRule) => void;
   renderRuleEnabledSwitch: (rule: RuleCardRule) => ReactNode;
   copyEntryAddress: (rule: RuleCardRule, entryValue?: string) => void;
   copyTargetAddress: (text: string) => void;
@@ -746,6 +750,7 @@ export type RuleCardUi = {
 };
 
 type RuleCardPage = {
+  hive: boolean;
   compact: boolean;
   compactLayout: boolean;
   isAdmin: boolean;
@@ -791,6 +796,7 @@ function createRuleCardUiDispatcher(ref: { current: RuleCardUi | null }): RuleCa
     protocolUnsupportedLabel: (protocolKey) => latest().protocolUnsupportedLabel(protocolKey),
     getRuleTransferDisplay: (rule) => latest().getRuleTransferDisplay(rule),
     getRuleHopNames: (rule) => latest().getRuleHopNames(rule),
+    getRuleEntryLabel: (rule) => latest().getRuleEntryLabel(rule),
     getRuleResourceName: (rule) => latest().getRuleResourceName(rule),
     getRuleOwnerName: (rule) => latest().getRuleOwnerName(rule),
     renderAdminManagedBadge: (rule) => latest().renderAdminManagedBadge(rule),
@@ -801,7 +807,8 @@ function createRuleCardUiDispatcher(ref: { current: RuleCardUi | null }): RuleCa
     renderTunnelFxpIssueBadge: (rule) => latest().renderTunnelFxpIssueBadge(rule),
     renderSubscriptionBadge: (rule) => latest().renderSubscriptionBadge(rule),
     renderSubscriptionMark: (rule) => latest().renderSubscriptionMark(rule),
-    renderRuleActions: (rule) => latest().renderRuleActions(rule),
+    renderRuleActions: (rule, details) => latest().renderRuleActions(rule, details),
+    openRuleDiagnosis: (rule) => latest().openRuleDiagnosis(rule),
     renderRuleEnabledSwitch: (rule) => latest().renderRuleEnabledSwitch(rule),
     copyEntryAddress: (rule, entryValue) => latest().copyEntryAddress(rule, entryValue),
     copyTargetAddress: (text) => latest().copyTargetAddress(text),
@@ -986,11 +993,34 @@ function deriveRuleView({
 
 const RuleCard = memo(function RuleCard(props: RuleCardProps) {
   const { rule, sortable, page, totalIn, totalOut, hasTotal, dailyIn, dailyOut, spark, routeBoard, failover } = props;
+  const { hive } = page;
   const {
     ui, compact, visual, supported, tone, toneColor,
     entryAddresses, targetAddress, entryTitle, primaryEntry, extraEntries, entriesExpanded,
     subtitle, big, dailyBytes, linesExpanded, tag, notRunningTag, failoverAside, alerts,
   } = deriveRuleView(props);
+  const status = !supported ? "error" : visual.state;
+  const statusLabels = { running: "运行中", pending: "待处理", error: "异常", disabled: "已停用" };
+  const diagnosisLabel = `诊断 ${rule.name}：转发链路自测`;
+  if (hive) {
+    const route = ui.getRuleHopNames(rule);
+    const entry = ui.getRuleEntryLabel(rule) || primaryEntry?.text || "—";
+    const destination = route.at(-1) || targetAddress;
+    const latency = props.probe.ms !== null && !props.probe.isTimeout
+      ? `${Math.round(props.probe.ms)} ms` : "—";
+    return (
+      <article {...sortable?.itemProps} className={cn("hive-rule-line group/sortable", sortable?.isDragging && "opacity-55", sortable?.isDropTarget && "bg-accent")}>
+        <button type="button" className="hive-rule-line-open hive-rule-diagnose-target" aria-label={diagnosisLabel} onClick={() => ui.openRuleDiagnosis(rule)}>
+          <strong className="hive-rule-line-name" title={rule.name}>{rule.name}</strong>
+          <span className="hive-rule-status" data-state={status} title={supported ? visual.title : unsupportedProtocolTitle}>{statusLabels[status]}</span>
+          <span className="hive-rule-line-route" title={`${entry} → ${destination}`}>{entry} → {destination}</span>
+          <span className="hive-rule-line-latency" data-available={latency !== "—"}>{latency}</span>
+          <ChevronRight className="hive-rule-line-chevron" aria-hidden="true" />
+        </button>
+        {sortable && <SortableDragHandle dragHandleProps={sortable.handleProps} visible={sortable.isDragging} busy={page.ruleReorderPending} className="hive-rule-line-drag" />}
+      </article>
+    );
+  }
   return (
     <Card
       {...(sortable?.itemProps || {})}
@@ -1094,7 +1124,7 @@ const RuleCard = memo(function RuleCard(props: RuleCardProps) {
           <div key={note} className="line-clamp-2 text-[11px] leading-4 text-muted-foreground">{note}</div>
         ))}
 
-        <div className="fx-rule-path" title={`${entryAddresses.map((entry) => entry.text).join(" / ")} → ${targetAddress}`}>
+        <div className="fx-rule-path" data-entries-expanded={entriesExpanded || undefined} title={`${entryAddresses.map((entry) => entry.text).join(" / ")} → ${targetAddress}`}>
           {/* 入口和目标都是点一下就复制（用户要的）；小复制图标常驻，不用悬停才显出来 */}
           {primaryEntry && !entriesExpanded ? (
             <span className="fx-rule-addr-group">
@@ -1973,6 +2003,7 @@ function RulesContent() {
   const compactLayout = useCompactLayout();
   const uiTheme = useUiTheme();
   const hive = uiTheme === "nex-hive";
+  const [hiveGroupByType, setHiveGroupByType] = useState(false);
   /*
     规则卡的转发器（见 RuleCard 前面的说明和 renderRuleCard 上面那段）：引用一直不变，调过去的是
     ruleCardUiRef 这一轮指向的最新函数。放在最前面，是因为下面的 renderRuleActions / renderRuleEnabledSwitch
@@ -2177,7 +2208,7 @@ function RulesContent() {
   const [legacyRuleGroupColumnHidden] = useState(() => getStoredString(RULE_TABLE_GROUP_COLUMN_STORAGE_KEY, "1") === "0");
   const ruleColumnSettings = useTableColumnSettings(
     "rules",
-    compactLayout ? RULE_TABLE_COLUMNS_COMPACT : RULE_TABLE_COLUMNS_STANDARD,
+    compactLayout || hive ? RULE_TABLE_COLUMNS_COMPACT : RULE_TABLE_COLUMNS_STANDARD,
     legacyRuleGroupColumnHidden ? LEGACY_HIDDEN_GROUP_COLUMN_PREFERENCE : null,
   );
   const showRuleGroupColumn = ruleColumnSettings.columns.some((column) => column.key === "personalGroups" && column.visible);
@@ -3624,7 +3655,7 @@ function RulesContent() {
    * 也能拖（单人自用的面板就是这样）；混着几个人的不给拖，免得把别人的顺序一起挪了。
    */
   // 按个人分组筛 / 排的时候也不给拖：这一页不是那个分类的连续一段，拖完存回去的顺序会把别的规则挤乱。
-  const useRuleSortingResult = useRuleSorting({ effectiveViewMode, filterResource, ruleSearchQuery, personalGroupFilter, personalGroupSortActive, user, filterUser, ruleCategory, pagedRules, rulePageQuery, ruleReorderPending, ruleOrder, reorderRulesMutation, rulePagination, utils, forwardGroupById, uiTheme });
+  const useRuleSortingResult = useRuleSorting({ effectiveViewMode, filterResource, ruleSearchQuery, personalGroupFilter, personalGroupSortActive, user, filterUser, ruleCategory, pagedRules, rulePageQuery, ruleReorderPending, ruleOrder, reorderRulesMutation, rulePagination, utils, forwardGroupById, groupRulesByType: hive ? hiveGroupByType : uiTheme !== "deepspace" });
   const { ruleSortingEnabled, desktopRuleGroups, ruleGroupSortables, ruleGroupSortingEnabled, ruleCardVisible, shouldGroupRuleCards, ruleSortable } = useRuleSortingResult;
 
   const useRuleSelectOptionHelpersResult = useRuleSelectOptionHelpers({ hosts, trafficBillingHostIds, trafficBillingTunnelIds, tunnelAvailabilityById, trafficBilling, trafficBillingForwardGroupIds });
@@ -3905,7 +3936,7 @@ function RulesContent() {
   // 延迟记录、导出故障包、查看拓扑都在「诊断」框里（页签和底部按钮），菜单里不再单列。
   // tableCompact：精简的表里操作列只放「开关 · 编辑 · ···」（和老版本表格样稿一致），诊断进 ··· 第一项
   const useRuleActionsRendererResult = useRuleActionsRenderer({ forwardGroupById, resetTrafficMutation, user, setSelfTestRule, ruleCardUi, confirmResetTraffic, confirmDeleteRule });
-  const { renderRuleActions } = useRuleActionsRendererResult;
+  const { renderRuleActions, openRuleDiagnosis } = useRuleActionsRendererResult;
 
   const useRuleViewHandlersResult = useRuleViewHandlers({ setViewMode: hive ? setHiveViewMode : setViewMode, hive, setRuleCardSize, effectiveViewMode, effectiveRuleCardSize, setRuleCategory, filterResource, setFilterResource, filterResourceStorageKey, setRuleResourceMenuType, setFilterUser, filterUserStorageKey, setRuleResourceMenuOpen, setRuleSearchQuery, handlePersonalGroupFilterChange, user, setRulePageSize, setRuleGroupCollapsed });
   const { displayMode, toggleRuleGroupCollapsed, handleDisplayModeChange, handleRuleCategoryChange, handleFilterUserChange, handleFilterResourceChange, handleRulePageSizeChange, clearRuleFilters } = useRuleViewHandlersResult;
@@ -3926,8 +3957,31 @@ function RulesContent() {
     八列 + 可选的排序手柄，列宽合计 1016px（table-fixed 下列宽之和就是表格的实际宽度），1366 宽、侧栏展开时内容区约 1100px，不横滚；table-fixed 下 col 的宽度是比例，窗口够宽时按比例放大。
     这套并列只在精简布局下用；标准布局照旧原来那 13～14 列（数组的另一支），一列一件事。
   */
-  const useRuleTableColumnsResult = useRuleTableColumns({ compactLayout: compactLayout || hive, isRuleSupported, getRuleProtocolKey, user, getRuleOwnerName, renderStatusDot, forwardGroupById, renderNotRunningReason, protocolUnsupportedLabel, renderAdminManagedBadge, personalGroupSortActive, toggleRuleSortByGroup, personalGroups, getRuleResourceName, renderRouteBadge, renderFailoverLineBadge, renderTableTransferEntry, renderTableTransferExit, totalTrafficByRule, dailyTrafficByRule, setSelfTestRule, renderTableRuleDailyTraffic, renderTableRuleTotalTraffic, renderTableRuleLatency, renderRuleEnabledSwitch, renderRuleActions, ruleColumnSettings, ruleSortingEnabled });
-  const { shownRuleTableColumns, ruleTableMinWidth, ruleTableColumnCount } = useRuleTableColumnsResult;
+  const useRuleTableColumnsResult = useRuleTableColumns({ compactLayout: compactLayout || hive, hive, openRuleDiagnosis, isRuleSupported, getRuleProtocolKey, user, getRuleOwnerName, renderStatusDot, forwardGroupById, renderNotRunningReason, protocolUnsupportedLabel, renderAdminManagedBadge, personalGroupSortActive, toggleRuleSortByGroup, personalGroups, getRuleResourceName, renderRouteBadge, renderFailoverLineBadge, renderTableTransferEntry, renderTableTransferExit, totalTrafficByRule, dailyTrafficByRule, setSelfTestRule, renderTableRuleDailyTraffic, renderTableRuleTotalTraffic, renderTableRuleLatency, renderRuleEnabledSwitch, renderRuleActions, ruleColumnSettings, ruleSortingEnabled });
+  const hiveDesktopColumns = [
+    { key: "rule", width: 185, head: "规则名称", cell: (rule: RuleCardRule) => <>
+      <button type="button" className="hive-rule-name-button" onClick={() => openRuleDiagnosis(rule)}>{rule.name}</button>
+      <small className="hive-rule-type">{desktopRuleTypeLabels[getRuleDisplayType(rule, forwardGroupById)]}</small>
+    </> },
+    { key: "path", width: 154, head: "转发路径", cell: (rule: RuleCardRule) => {
+      const { entryAddresses, targetAddress } = getRuleTransferDisplay(rule);
+      return <span className="hive-rule-table-path"><span>{getRuleEntryHostName(rule) || entryAddresses[0]?.text || "—"}</span><span>↳ {getRuleHopNames(rule).at(-1) || targetAddress}</span></span>;
+    } },
+    { key: "protocol", width: 80, head: "协议", cell: (rule: RuleCardRule) => formatForwardRuleProtocol(rule.protocol) },
+    { key: "status", width: 90, head: "状态", cell: (rule: RuleCardRule) => {
+      const state = !isRuleSupported(rule) ? "error" : (ruleVisualStatuses.get(Number(rule.id)) ?? resolveRuleVisualStatus(rule)).state;
+      return <span className="hive-rule-status" data-state={state}>{({ running: "运行中", disabled: "已停用", pending: "待处理", error: "异常" })[state]}</span>;
+    } },
+    { key: "latency", width: 80, head: "最近延迟", cell: (rule: RuleCardRule) => {
+      const sample = probeByRule.get(Number(rule.id));
+      return sample && !sample.latestLatencyIsTimeout && typeof sample.latestLatencyMs === "number" && Number.isFinite(sample.latestLatencyMs)
+        ? <span className="hive-rule-line-latency" data-available="true">{Math.round(sample.latestLatencyMs)} ms</span> : "—";
+    } },
+    { key: "actions", width: 50, head: <span className="sr-only">诊断</span>, cell: (rule: RuleCardRule) => <button type="button" className="hive-rule-diagnose" aria-label={`诊断 ${rule.name}`} onClick={() => openRuleDiagnosis(rule)}><Stethoscope aria-hidden="true" /></button> },
+  ].map((column) => ({ ...column, resolved: null, headClassName: undefined, cellClassName: undefined }));
+  const shownRuleTableColumns = hive ? hiveDesktopColumns : useRuleTableColumnsResult.shownRuleTableColumns;
+  const ruleTableMinWidth = hive ? 0 : useRuleTableColumnsResult.ruleTableMinWidth;
+  const ruleTableColumnCount = hive ? hiveDesktopColumns.length + Number(ruleSortingEnabled) : useRuleTableColumnsResult.ruleTableColumnCount;
   const renderRuleTableRow = (rule: any, sortable?: RuleSortableRenderState) => {
     const supported = isRuleSupported(rule);
     return (
@@ -4004,6 +4058,7 @@ function RulesContent() {
     protocolUnsupportedLabel,
     getRuleTransferDisplay,
     getRuleHopNames,
+    getRuleEntryLabel: getRuleEntryHostName,
     getRuleResourceName,
     getRuleOwnerName,
     renderAdminManagedBadge,
@@ -4014,7 +4069,8 @@ function RulesContent() {
     renderTunnelFxpIssueBadge: (rule) => renderTunnelFxpIssueBadge(tunnelById.get(Number(rule.tunnelId))),
     renderSubscriptionBadge: (rule) => renderSubscriptionBadge(rule, "card"),
     renderSubscriptionMark,
-    renderRuleActions: (rule) => renderRuleActions(rule, true),
+    renderRuleActions: (rule, details) => renderRuleActions(rule, true, false, details),
+    openRuleDiagnosis,
     renderRuleEnabledSwitch,
     copyEntryAddress: (rule, entryValue) => { void copyEntryAddress(rule, entryValue); },
     copyTargetAddress: (text) => { void copyTargetAddress(text); },
@@ -4029,6 +4085,7 @@ function RulesContent() {
   const ruleCardResetPending = resetTrafficMutation.isPending;
   const ruleCardResetVariables = resetTrafficMutation.variables;
   const ruleCardPage = useMemo<RuleCardPage>(() => ({
+    hive,
     compact: ruleCardCompact,
     compactLayout,
     isAdmin: ruleCardIsAdmin,
@@ -4057,6 +4114,7 @@ function RulesContent() {
     getRuleProtocolKey,
     hostById,
     hosts,
+    hive,
     isRuleSupported,
     protocolUnsupportedLabel,
     proxyNodeNameById,
@@ -4109,7 +4167,7 @@ function RulesContent() {
   const collapsePhoneSearch = compactLayout && isMobile;
   // 手机 + 标准：页头右边那个「···」压在走势线上不好看（用户圈出来的），挪到下面状态点那一行的右边、不描边
   const overflowInHeader = mergeListControls || !isMobile;
-  const showSearchRow = !collapsePhoneSearch || phoneSearchOpen || ruleSearchQuery.length > 0;
+  const showSearchRow = hive || !collapsePhoneSearch || phoneSearchOpen || ruleSearchQuery.length > 0;
   const createRuleAction = (
         rulePermissionLoading ? (
           <Button disabled className="fx-row-action h-9 shrink-0 gap-1.5 rounded-full px-3.5">
@@ -4136,13 +4194,16 @@ function RulesContent() {
   );
 
   /* 页头右边的「···」（批量管理、重置数据）：桌面 / 精简在标题那一行右边，手机 + 标准挪到状态点那一行右边（不描边） */
-  const ruleOverflowMenu = (variant: "outline" | "ghost") => (
+  const ruleOverflowMenu = (variant: "outline" | "ghost", useSettingsIcon = false) => (
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant={variant} size="icon" aria-label="更多规则操作"><span aria-hidden="true">•••</span></Button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild><Button variant={variant} size="icon" aria-label="更多规则操作">{useSettingsIcon ? <Settings2 aria-hidden="true" /> : <span aria-hidden="true">•••</span>}</Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => setBatchAddOpen(true)} disabled={!canAdd || batchAddHosts.length === 0}><ListPlus className="h-4 w-4" />批量添加</DropdownMenuItem>
               <DropdownMenuItem onSelect={openCopyDialog} disabled={!transferSourceRules.length && !canAdd}><ClipboardCopy className="h-4 w-4" />批量管理</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setRuleGroupManagerOpen(true)}><FolderCog className="h-4 w-4" />管理分组</DropdownMenuItem>
+              {hive && <DropdownMenuItem onSelect={() => setHiveGroupByType((grouped) => !grouped)}>
+                {hiveGroupByType ? <Check className="h-4 w-4" /> : <span className="h-4 w-4" aria-hidden="true" />}按规则类型分组
+              </DropdownMenuItem>}
               <DropdownMenuItem onSelect={toggleRuleSortByGroup} disabled={personalGroups.length === 0}>
                 {personalGroupSortActive ? <Check className="h-4 w-4" /> : <span className="h-4 w-4" aria-hidden="true" />}按分组排序
               </DropdownMenuItem>
@@ -4154,8 +4215,11 @@ function RulesContent() {
           </DropdownMenu>
   );
 
+  const RuleFilterToolbar = hive ? HiveRuleToolbar : FilterToolbar;
+  const hiveList = hive && effectiveViewMode !== "globe";
+  const RuleList = hive ? "div" : Fragment;
   return (
-    <div className="space-y-6" data-rules-page="" data-fx-std-page={compactLayout ? undefined : ""} data-fx-compact-page={compactLayout ? "" : undefined}>
+    <div className={hive ? undefined : "space-y-6"} data-hive-rule-open={hive && selfTestRule ? "" : undefined} data-rules-page="" data-hive-rules={hive ? "" : undefined} data-fx-std-page={compactLayout && !hive ? undefined : ""} data-fx-compact-page={compactLayout && !hive ? "" : undefined}>
       <RuleBatchAddDialog
         open={batchAddOpen}
         onOpenChange={setBatchAddOpen}
@@ -4191,11 +4255,11 @@ function RulesContent() {
       } chips={
           <HeaderStatusChips items={[
             { key: "running", label: "运行中", count: runningRuleCount, tone: "healthy" },
-            { key: "stalled", label: "未运行", count: stalledRuleCount, tone: "warn" },
+            { key: "stalled", label: hive ? "待处理" : "未运行", count: stalledRuleCount, tone: "warn" },
             { key: "paused", label: "已暂停", count: pausedRuleCount, tone: "warn", onlyWhenPresent: true },
             { key: "disabled", label: "已停用", count: Math.max(0, filteredRuleTotal - activeCount), tone: "off" },
           ]} />
-      } chipsAside={overflowInHeader ? undefined : ruleOverflowMenu("ghost")} aside={
+      } chipsAside={hive || overflowInHeader ? undefined : ruleOverflowMenu("ghost")} aside={hive ? undefined :
           <HeaderSpark values={dailySpark.values} title="近 24 小时流量走势" caption={<>
             {"近 24H ↓ "}
             <AnimatedStatValue as="span" value={formatBytes(dailyTrafficTotals.bytesIn)} loading={dailyTrafficTotalsLoading} fallbackValue="0 B"
@@ -4205,7 +4269,7 @@ function RulesContent() {
               cacheKey={`rules.traffic.${trafficTotalsCacheScope}.daily.bytesOut`} />
           </>} />
       } actions={<>
-          <ViewModeToggle className="sm:hidden md:flex"
+          <ViewModeToggle className={hive ? "hidden md:flex" : "sm:hidden md:flex"}
             value={displayMode}
             onChange={handleDisplayModeChange}
             items={[
@@ -4218,10 +4282,10 @@ function RulesContent() {
               { value: "globe", label: "3D 流量转发图", icon: Globe, onHover: prefetchReactGlobe },
             ]}
           />
-          {effectiveViewMode === "table" && !isMobile ? <TableColumnSettingsMenu settings={ruleColumnSettings} /> : null}
+          {!hive && effectiveViewMode === "table" && !isMobile ? <TableColumnSettingsMenu settings={ruleColumnSettings} /> : null}
 
-          {overflowInHeader ? ruleOverflowMenu("outline") : null}
-          {mergeListControls ? createRuleAction : null}
+          {!hive && overflowInHeader ? ruleOverflowMenu("outline") : null}
+          {hive || mergeListControls ? createRuleAction : null}
       </>} />
 
       <FreezeWhile frozen={showDialog || showCopyDialog} render={() => <>
@@ -4232,8 +4296,9 @@ function RulesContent() {
         </div>
       )}
 
+      <RuleList {...(hive ? { className: hiveList ? "hive-rule-list" : "hive-rule-globe" } : {})}>
       {(user?.role === "admin" || ruleScopeTotal > 0 || hasActiveRuleFilter || (rules && rules.length > 0)) && (
-        <div className="fx-list-controls space-y-3">
+        <div className={cn("fx-list-controls", !hive && "space-y-3")}>
           {/*
             第一行：分类条，和主机管理、链路管理顶上那条一样的分段条（2026-10-09 用户要统一）；
             第二行：小搜索框、筛选、最右边「新建规则」。
@@ -4247,7 +4312,7 @@ function RulesContent() {
               ariaLabel="转发规则分类"
             />
           </Tabs>
-          {collapsePhoneSearch ? (
+          {!hive && collapsePhoneSearch ? (
             <SearchToggle
               open={phoneSearchOpen}
               active={ruleSearchQuery.length > 0 || hasActiveUserFilter || filterResource !== "all" || personalGroupFilter !== null}
@@ -4256,24 +4321,26 @@ function RulesContent() {
           ) : null}
           </div>
           {showSearchRow ? (
-          <FilterToolbar
+          <RuleFilterToolbar
             activeCount={Number(hasActiveUserFilter) + Number(filterResource !== "all") + Number(personalGroupFilter !== null)}
             collapsed={mergeListControls}
-            action={mergeListControls ? undefined : createRuleAction}
+            action={hive
+              ? ruleOverflowMenu("outline", true)
+              : mergeListControls ? undefined : createRuleAction}
             search={
-            <div className="relative w-full">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <div className={hive ? "hive-rule-field" : "relative w-full"}>
+              <Search aria-hidden="true" className={hive ? "hive-rule-field-icon" : "pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"} />
               <Input
                 value={ruleSearchQuery}
                 onChange={(event) => setRuleSearchQuery(event.target.value)}
-                aria-label="搜索转发规则" placeholder="搜索端口、IP、备注"
-                className="fx-search-pill w-full pr-9"
+                aria-label="搜索转发规则" placeholder={hive ? "搜索规则、入口或目标" : "搜索端口、IP、备注"}
+                className={hive ? "hive-rule-field-input" : "fx-search-pill w-full pr-9"}
               />
               {ruleSearchQuery ? (
                 <button
                   type="button"
                   aria-label="清空搜索"
-                  className="absolute right-2 top-1/2 inline-flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className={hive ? "hive-rule-field-clear" : "absolute right-2 top-1/2 inline-flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"}
                   onClick={() => setRuleSearchQuery("")}
                 >
                   <XCircle className="h-3.5 w-3.5" />
@@ -4411,7 +4478,7 @@ function RulesContent() {
                 ))}
               </SelectContent>
             </Select>
-          </FilterToolbar>
+          </RuleFilterToolbar>
           ) : null}
         </div>
       )}
@@ -4491,8 +4558,9 @@ function RulesContent() {
                   </SortableReorderContext>
                 )}
               </RuleCardModeTransition>
-              <Card className="hidden border-border bg-card sm:block">
+              <Card className="hidden border-border bg-card sm:block" disableEnterAnimation={hive}>
                 <CardContent className="p-0">
+                  <SortableReorderContext sortable={ruleSortable} ids={pagedRules.map((rule: any) => Number(rule.id))} strategy="vertical" restrictToList>
                   <div className="overflow-x-auto">
                     <Table className="fx-rules-table table-fixed" style={{ minWidth: ruleTableMinWidth }}>
                       <colgroup>
@@ -4505,7 +4573,7 @@ function RulesContent() {
                           {shownRuleTableColumns.map((column) => (
                             <TableHead key={column.key} className={cn("relative whitespace-nowrap", column.headClassName)}>
                               {column.head}
-                              {column.key !== "actions" ? (
+                              {column.key !== "actions" && column.resolved ? (
                                 <TableColumnResizeHandle settings={ruleColumnSettings} column={column.resolved} label={RULE_TABLE_COLUMN_LABELS[column.key] ?? column.key} />
                               ) : null}
                             </TableHead>
@@ -4529,7 +4597,6 @@ function RulesContent() {
                           })}
                         </TableBody>
                       ) : (
-                        <SortableReorderContext sortable={ruleSortable} ids={pagedRules.map((rule: any) => Number(rule.id))} strategy="vertical" restrictToList>
                           <TableBody>
                             {pagedRules.map((rule: any) => (
                               <SortableItem key={rule.id} id={Number(rule.id)} disabled={ruleSortable.disabled} itemKind="row">
@@ -4537,15 +4604,21 @@ function RulesContent() {
                               </SortableItem>
                             ))}
                           </TableBody>
-                        </SortableReorderContext>
                       )}
                     </Table>
                   </div>
+                  </SortableReorderContext>
                 </CardContent>
               </Card>
             </>
           )}
-          <PersistentPagination pagination={rulePagination} itemName="条规则" />
+          {hiveList ? (
+            <footer className="hive-rule-footer">
+              {rulePagination.totalItems > rulePagination.pageSize ? (
+                <PersistentPagination pagination={rulePagination} itemName="条规则" />
+              ) : <span>共 {rulePagination.totalItems} 条规则</span>}
+            </footer>
+          ) : <PersistentPagination pagination={rulePagination} itemName="条规则" />}
         </>
       ) : (
         <Card className="border-border bg-card">
@@ -4586,6 +4659,7 @@ function RulesContent() {
         </Card>
       )}
       </SectionTransition>
+      </RuleList>
       </>} />
 
       {selfTestRule && (
@@ -4593,6 +4667,7 @@ function RulesContent() {
         <SelfTestDialog
           ruleId={selfTestRule.id}
           ruleName={selfTestRule.name}
+          hive={hive}
           sourceLabel={selfTestLinkTestNodeData.sourceLabel}
           targetLabel={selfTestLinkTestNodeData.targetLabel}
           nodeMeta={selfTestLinkTestNodeData.nodeMeta}
@@ -4618,7 +4693,19 @@ function RulesContent() {
               </Suspense>
             ),
           }]}
-          actions={<DiagnoseSubjectActions kind="rule" id={Number(selfTestRule.id)} onLeave={() => setSelfTestRule(null)} />}
+          actions={<DiagnoseSubjectActions kind="rule" id={Number(selfTestRule.id)} show={hive ? "topology" : "all"} onLeave={() => setSelfTestRule(null)} />}
+          management={hive ? <>
+            <DiagnoseSubjectActions kind="rule" id={Number(selfTestRule.id)} show="bundle" onLeave={() => setSelfTestRule(null)} />
+            {selfTestRuleDetail && <>
+            {renderRuleEnabledSwitch(selfTestRuleDetail)}
+            {renderRuleActions(selfTestRuleDetail, true, false)}
+            {getRuleTransferDisplay(selfTestRuleDetail).entryAddresses.filter((entry) => entry.copyable).map((entry) => (
+              <Button key={entry.label + entry.value} variant="outline" size="sm" onClick={() => copyEntryAddress(selfTestRuleDetail, entry.value)}>复制{entry.label}</Button>
+            ))}
+            <Button variant="outline" size="sm" onClick={() => copyTargetAddress(getRuleTransferDisplay(selfTestRuleDetail).targetAddress)}>复制目标</Button>
+            <RuleLimitSummary rule={selfTestRuleDetail} />
+            </>}
+          </> : undefined}
         />
         </Suspense>
       )}

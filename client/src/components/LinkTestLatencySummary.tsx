@@ -1,3 +1,4 @@
+import { Layers3, Server } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { type LinkTestNodeMeta } from "@/lib/linkTestNodeMeta";
 import { countryFlagLabel } from "@/lib/flagEmojiSupport";
@@ -707,6 +708,7 @@ export function LinkTestProbeView({
   mobileStacked = true,
   wrapDesktopRows = true,
   className,
+  variant,
 }: {
   parsed: ParsedLinkTestMessage;
   fallbackLatencyMs?: number | null;
@@ -723,6 +725,7 @@ export function LinkTestProbeView({
   mobileStacked?: boolean;
   wrapDesktopRows?: boolean;
   className?: string;
+  variant?: "summary-list";
 }) {
   const effectivePlannedSegments = useMemo(() => {
     if (!ignorePlannedResultsWhenDetailsPresent || (parsed.details || []).length === 0) return plannedSegments;
@@ -827,6 +830,31 @@ export function LinkTestProbeView({
             : "border-destructive/20 text-destructive",
     };
   };
+  if (variant === "summary-list") {
+    const status = effectiveTesting ? "诊断中" : !hasResult ? "未测试" : isSuccess && totalLatency !== null ? "正常" : parsed.tunnelProbeTimedOut ? "超时" : "未通过";
+    return (
+      <div className={cn("hive-diagnosis-results", className)} aria-label="延迟测试结果">
+        <div className="hive-diagnosis-total" aria-live="polite">
+          <div><span>{isBranchView ? "最大延迟" : "整链延迟"}</span><strong>{totalLatency === null ? "—" : formatLatencyMs(totalLatency)}</strong></div>
+          <span className="hive-rule-status" data-state={status === "正常" ? "running" : hasResult && !effectiveTesting ? "error" : "pending"}>{status}</span>
+        </div>
+        {hasSegments && <ul className="hive-diagnosis-segments">
+          {segments.map((segment, index) => {
+            const state = getSegmentState(segment);
+            const Icon = index === segments.length - 1 ? Server : Layers3;
+            return <li key={`${segmentResultKey(segment)}:${index}`}>
+              <span className="hive-diagnosis-icon"><Icon aria-hidden="true" /></span>
+              <span className="hive-diagnosis-segment-copy">
+                <strong>{segment.from}</strong><small>{segment.groupLabel ? `${segment.groupLabel} · ` : ""}到 {segment.to}</small>
+                {segment.message && !state.ok && !state.idle && <small>{segment.message}</small>}
+              </span>
+              <strong className={state.textClass}>{state.label}</strong>
+            </li>;
+          })}
+        </ul>}
+      </div>
+    );
+  }
   const renderFlag = (meta?: LinkTestNodeMeta) => {
     const countryCode = String(meta?.countryCode || "").trim().toUpperCase();
     const flagUrl = /^[A-Z]{2}$/.test(countryCode) ? `https://flagcdn.com/24x18/${countryCode.toLowerCase()}.png` : "";

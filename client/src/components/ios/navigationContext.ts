@@ -27,6 +27,8 @@ export type MobileNavEntry = {
 export type MobileNavContextValue = {
   /** 没上标签栏的目的地，已按权限过滤 */
   overflow: MobileNavEntry[];
+  /** All destinations, including those already in the tab bar. */
+  destinations?: MobileNavEntry[];
   currentPath: string;
   navigate: (entry: MobileNavEntry) => void;
   account: {

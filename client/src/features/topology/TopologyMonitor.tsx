@@ -19,11 +19,12 @@ export const MONITOR_STATUS: Record<TopologyStatus, string> = {
 const STATUS_ORDER: Record<TopologyStatus, number> = { failed: 0, degraded: 1, running: 2, stopped: 3 };
 const PAGE_SIZE = 12;
 
-export function TopologyLinkCards({ edges, nodes, selectedId, onSelect }: {
+export function TopologyLinkCards({ edges, nodes, selectedId, onSelect, hive = false }: {
   edges: TopologyEdge[];
   nodes: ReadonlyMap<string, TopologyNode>;
   selectedId?: string;
   onSelect: (edge: TopologyEdge) => void;
+  hive?: boolean;
 }) {
   const [page, setPage] = useState(0);
   const ordered = useMemo(() => [...edges].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.id.localeCompare(b.id)), [edges]);
@@ -35,6 +36,31 @@ export function TopologyLinkCards({ edges, nodes, selectedId, onSelect }: {
     const flag = node?.country ? countryFlagLabel(node.country) : "";
     return (flag && flag.length <= 4 ? `${flag} ` : "") + (node?.label ?? id);
   };
+
+  if (hive) return (
+    <section aria-labelledby="topology-links-title" className="hive-topology-link-table">
+      <header>
+        <h2 id="topology-links-title">链路明细</h2>
+        {pages > 1 && <div className="flex items-center gap-1 text-xs text-muted-foreground">
+          <Button variant="ghost" size="icon" aria-label="上一页链路" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><ChevronLeft aria-hidden="true" /></Button>
+          <span className="tabular-nums">{currentPage + 1} / {pages}</span>
+          <Button variant="ghost" size="icon" aria-label="下一页链路" disabled={currentPage === pages - 1} onClick={() => setPage(currentPage + 1)}><ChevronRight aria-hidden="true" /></Button>
+        </div>}
+      </header>
+      <table>
+        <thead><tr><th scope="col">来源 → 目标</th><th scope="col">类型</th><th scope="col">当前延迟</th><th scope="col">当前流量</th></tr></thead>
+        <tbody>{ordered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE).map((edge) => {
+          const path = `${nodeName(edge.from)} → ${nodeName(edge.to)}`;
+          return <tr key={edge.id} data-selected={selectedId === edge.id || undefined}>
+            <th scope="row"><button type="button" title={path} aria-pressed={selectedId === edge.id} onClick={() => onSelect(edge)}>{path}</button></th>
+            <td>{TOPOLOGY_EDGE_KIND_LABELS[edge.kind]}{edge.activePath === false ? " · 备用" : ""}</td>
+            <td>{edge.latencyMs === null ? "—" : `${Math.round(edge.latencyMs)} ms`}</td>
+            <td>{edge.rateBps === null ? "—" : formatEdgeRate(edge.rateBps)}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </section>
+  );
 
   return (
     <section aria-labelledby="topology-links-title" className="space-y-3">
@@ -86,8 +112,8 @@ export function LinkMetric({ label, value, emphasize = false }: { label: string;
 const HISTORY_RANGES = [[0.5, "30 分钟"], [1, "1 小时"], [6, "6 小时"]] as const;
 type LatencySource = { type: "tunnel" | "chain"; id: number };
 
-export function TopologyLatencyHistory({ source }: { source: LatencySource }) {
-  const [hours, setHours] = useState<(typeof HISTORY_RANGES)[number][0]>(0.5);
+export function TopologyLatencyHistory({ source, hive = false }: { source: LatencySource; hive?: boolean }) {
+  const [hours, setHours] = useState<(typeof HISTORY_RANGES)[number][0]>(hive ? 1 : 0.5);
   const tunnel = trpc.tunnels.latencySeries.useQuery({ tunnelId: source.id, hours }, { enabled: source.type === "tunnel", staleTime: 30_000 });
   const chain = trpc.forwardGroups.latencySeries.useQuery({ groupId: source.id, hours }, { enabled: source.type === "chain", staleTime: 30_000 });
   const rows = source.type === "tunnel" ? tunnel.data : chain.data;
@@ -117,21 +143,27 @@ export function TopologyLatencyHistory({ source }: { source: LatencySource }) {
   return (
     <section className="space-y-2 px-2" aria-label="链路延迟趋势">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <h3 className="text-xs font-semibold">{source.type === "tunnel" ? "隧道延迟趋势" : "转发链延迟趋势"}</h3>
-        <div className="topology-segment" role="group" aria-label="延迟时间范围">
-          {HISTORY_RANGES.map(([value, label]) => <button type="button" key={value} aria-pressed={hours === value} onClick={() => setHours(value)}>{label}</button>)}
-        </div>
+        {hive ? <label className="hive-topology-history-key">
+          <i aria-hidden="true" />近<select aria-label="延迟时间范围" value={hours} onChange={(event) => setHours(Number(event.target.value) as typeof hours)}>
+            {HISTORY_RANGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>延迟
+        </label> : <>
+          <h3 className="text-xs font-semibold">{source.type === "tunnel" ? "隧道延迟趋势" : "转发链延迟趋势"}</h3>
+          <div className="topology-segment" role="group" aria-label="延迟时间范围">
+            {HISTORY_RANGES.map(([value, label]) => <button type="button" key={value} aria-pressed={hours === value} onClick={() => setHours(value)}>{label}</button>)}
+          </div>
+        </>}
       </div>
       {query.isPending ? <p className="py-4 text-xs text-muted-foreground">正在读取延迟记录</p>
         : query.isError ? <Button variant="ghost" size="sm" onClick={() => void query.refetch()}>延迟记录读取失败，重试</Button>
         : samples.points.length === 0 ? <p className="py-4 text-xs text-muted-foreground">这个时间段没有探测记录</p>
         : (
           <>
-            <dl className="grid grid-cols-3 gap-2">
+            {!hive && <dl className="grid grid-cols-3 gap-2">
               <LinkMetric label="平均延迟" value={samples.avg === null ? "—" : `${samples.avg} ms`} />
               <LinkMetric label="P95" value={samples.p95 === null ? "—" : `${Math.round(samples.p95)} ms`} />
               <LinkMetric label="探测失败率" value={samples.failure} />
-            </dl>
+            </dl>}
             <div className="h-32 min-w-0">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={samples.points} margin={{ left: 0, right: 12, top: 8, bottom: 0 }}>
@@ -143,6 +175,10 @@ export function TopologyLatencyHistory({ source }: { source: LatencySource }) {
                 </AreaChart>
               </ResponsiveContainer>
             </div>
+            {hive && <dl className="hive-topology-history-stats" title={samples.avg === null ? undefined : `平均延迟 ${samples.avg} ms`}>
+              <div><dt>P95</dt><dd>{samples.p95 === null ? "—" : `${Math.round(samples.p95)} ms`}</dd></div>
+              <div><dt>失败率</dt><dd>{samples.failure}</dd></div>
+            </dl>}
           </>
         )}
     </section>

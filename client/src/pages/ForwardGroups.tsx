@@ -1,3 +1,4 @@
+import { HiveLinkRow } from "@/features/links/HiveLinkRow";
 import { useLocation } from "wouter";
 import { readStoredViewMode, writeStoredViewMode } from "@/lib/viewModeStorage";
 import { usePanelFlags } from "@/hooks/usePanelFlags";
@@ -343,6 +344,7 @@ type ForwardGroupsContentProps = {
   viewMode?: ForwardGroupViewMode;
   onViewModeChange?: (viewMode: ForwardGroupViewMode) => void;
   hideHeaderActions?: boolean;
+  hiveRows?: boolean;
   createRequestKey?: number;
   /** 跟着 createRequestKey 一起来的预填值（「按目标新建」替用户选好的出口策略）。 */
   createPreset?: { exitStrategy?: BalanceStrategy };
@@ -551,6 +553,7 @@ export function ForwardGroupsContent({
   viewMode: controlledViewMode,
   onViewModeChange,
   hideHeaderActions = false,
+  hiveRows = false,
   createRequestKey,
   createPreset,
   onCreateRequestConsumed,
@@ -2153,12 +2156,13 @@ export function ForwardGroupsContent({
   const emptyDescription = currentModeMeta.emptyDescription;
   const paginationItemName = currentModeMeta.paginationItemName;
   const dialogTitle = editingId ? `编辑${currentModeMeta.title}` : `添加${currentModeMeta.title}`;
+  const showHiveRows = hiveRows && viewMode === "table";
   const contentTransitionKey = `${activeGroupMode}-${normalizedSearchQuery || "all"}-${isLoading ? "loading" : visibleGroups.length > 0 ? `list-${viewMode}` : "empty"}`;
 
   return (
     <div className="space-y-6">
       {/* 嵌在链路管理的分类条底下时，这个二级页头和选中的那一格同名：精简布局下整块不要（data-fx-compact-hide） */}
-      <div data-fx-compact-hide={embedded && hideHeaderActions ? "" : undefined}>
+      <div className={showHiveRows ? "hidden" : undefined} data-fx-compact-hide={embedded && hideHeaderActions ? "" : undefined}>
       <WorkspaceHeader level={embedded ? 2 : 1} title={pageTitle} description={pageDescription} actions={!hideHeaderActions && <>
           <Badge variant="outline" className="justify-center gap-1.5 px-3 py-1.5 text-xs">
             <Activity className="h-3 w-3 text-current" />
@@ -2193,7 +2197,48 @@ export function ForwardGroupsContent({
         <DataSectionLoading label={loadingLabel} />
       ) : visibleGroups.length > 0 ? (
         <>
-        {viewMode === "card" ? (
+        {showHiveRows ? (
+          <SortableReorderContext sortable={groupSortable} ids={pagedGroups.map((group) => Number(group.id))} strategy="vertical" restrictToList>
+            <div className="hive-link-rows">
+              {pagedGroups.map((group) => {
+                const state = getGroupConfigState(group);
+                const tone = state.status === "available" ? "ok" : state.status === "degraded" ? "warn" : state.status === "unavailable" ? "down" : "off";
+                const status = { available: "正常", degraded: "部分可用", unavailable: "不可用", pending: "等待检测", disabled: "已停用" }[state.status];
+                const members = (group.members || []).map(memberLabel);
+                const entry = entryGroupDisplayText(group, groupsByMode);
+                const nodes = entry ? [entry, ...members] : members;
+                const separator = isChainMode ? " → " : " · ";
+                const path = nodes.join(separator);
+                const summary = isChainMode && nodes.length > 3
+                  ? `${nodes[0]} → ${nodes.length - 2} 台中转 → ${nodes[nodes.length - 1]}`
+                  : isChainMode ? path : nodes.slice(0, 2).join(separator) + (nodes.length > 2 ? ` +${nodes.length - 2}` : "");
+                const latency = isChainMode && (tone === "ok" || tone === "warn")
+                  ? group.latestLatencyIsTimeout ? "超时"
+                    : typeof group.latestLatencyMs === "number" && Number.isFinite(group.latestLatencyMs) ? `${Math.round(group.latestLatencyMs)} ms` : undefined
+                  : undefined;
+                return (
+                  <SortableItem key={group.id} id={Number(group.id)} disabled={groupSortable.disabled}>
+                    {(sortable) => (
+                      <HiveLinkRow
+                        name={group.name}
+                        path={summary || "暂无成员"}
+                        pathTitle={path}
+                        status={status}
+                        statusTitle={state.message}
+                        tone={tone}
+                        latency={latency}
+                        actions={renderGroupActions(group, true)}
+                        enabledSwitch={renderGroupEnabledSwitch(group)}
+                        sortable={sortable}
+                        reorderPending={groupReorderPending}
+                      />
+                    )}
+                  </SortableItem>
+                );
+              })}
+            </div>
+          </SortableReorderContext>
+        ) : viewMode === "card" ? (
           <SortableReorderContext sortable={groupSortable} ids={pagedGroups.map((group: any) => Number(group.id))} strategy="rect">
           <div className="standard-card-grid items-start gap-4">
             {pagedGroups.map((group: any) => renderForwardGroupCard(group))}

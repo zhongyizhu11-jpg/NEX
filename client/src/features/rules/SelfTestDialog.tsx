@@ -21,6 +21,8 @@ export default function SelfTestDialog({
   extraTabs,
   actions,
   initialTab,
+  hive = false,
+  management,
 }: {
   ruleId: number;
   ruleName: string;
@@ -36,6 +38,8 @@ export default function SelfTestDialog({
   extraTabs?: DiagnoseExtraTab[];
   actions?: ReactNode;
   initialTab?: string;
+  hive?: boolean;
+  management?: ReactNode;
 }) {
   const utils = trpc.useUtils();
   const [optimisticTesting, setOptimisticTesting] = useState(false);
@@ -162,6 +166,8 @@ export default function SelfTestDialog({
       open={open}
       onOpenChange={onOpenChange}
       subjectName={ruleName}
+      hive={hive}
+      management={management}
       scope="从入口一段段测到目标地址"
       sizeClassName={probeDialogSizeClass}
       testing={isTesting || routeOutdated}
@@ -183,6 +189,7 @@ export default function SelfTestDialog({
     >
       <LinkTestProbeView
         parsed={parsedMessage}
+        variant={hive ? "summary-list" : undefined}
         fallbackLatencyMs={currentView ? currentView.latencyMs : typeof latest?.latencyMs === "number" && latest.latencyMs > 0 ? latest.latencyMs : null}
         isSuccess={isSuccess && !routeOutdated}
         isTesting={isTesting || routeOutdated}

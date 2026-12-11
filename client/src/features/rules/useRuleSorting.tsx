@@ -24,7 +24,7 @@ export type UseRuleSortingContext = {
   rulePagination: PersistentPaginationState<RuleCardRule>;
   utils: ReturnType<typeof trpc.useUtils>;
   forwardGroupById: Map<number, RuleResourceRow>;
-  uiTheme: string;
+  groupRulesByType: boolean;
 };
 
 export type UseRuleSortingResult = {
@@ -38,7 +38,7 @@ export type UseRuleSortingResult = {
 };
 
 export function useRuleSorting(ctx: UseRuleSortingContext): UseRuleSortingResult {
-  const { effectiveViewMode, filterResource, ruleSearchQuery, personalGroupFilter, personalGroupSortActive, user, filterUser, ruleCategory, pagedRules, rulePageQuery, ruleReorderPending, ruleOrder, reorderRulesMutation, rulePagination, utils, forwardGroupById, uiTheme } = ctx;
+  const { effectiveViewMode, filterResource, ruleSearchQuery, personalGroupFilter, personalGroupSortActive, user, filterUser, ruleCategory, pagedRules, rulePageQuery, ruleReorderPending, ruleOrder, reorderRulesMutation, rulePagination, utils, forwardGroupById, groupRulesByType } = ctx;
   const ruleSortingBase = effectiveViewMode !== "globe"
     && filterResource === "all"
     && ruleSearchQuery.trim().length === 0
@@ -92,7 +92,7 @@ export function useRuleSorting(ctx: UseRuleSortingContext): UseRuleSortingResult
   }, [forwardGroupById, pagedRules]);
   // 「深空」主题：「全部」也不分组，一张表到底；类型写在每一行名字前面的小标签上（RuleRow）
   // 按个人分组排序时也不按类型分段：分段会把排好的分组顺序拆开
-  const shouldGroupRuleCards = ruleCategory === "all" && uiTheme !== "deepspace" && !personalGroupSortActive;
+  const shouldGroupRuleCards = ruleCategory === "all" && groupRulesByType && !personalGroupSortActive;
   /*
     换进这一页时先只画前几张卡（手机上刚好一屏），剩下的交给 React 的低优先级渲染随后补上：
     第一帧要画十几张卡的整棵树在手机上要几百毫秒，期间点什么都没反应（用户 2026-11-03 录屏
