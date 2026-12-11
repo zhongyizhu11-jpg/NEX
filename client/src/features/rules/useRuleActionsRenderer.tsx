@@ -20,16 +20,23 @@ export type UseRuleActionsRendererContext = {
   confirmDeleteRule: (rule: RuleCardRule) => void;
 };
 
+type RuleDetailsAction = { open: boolean; toggle: () => void };
+
 export type UseRuleActionsRendererResult = {
-  renderRuleActions: (rule: RuleCardRule, menuOnly?: boolean, tableCompact?: boolean) => ReactElement;
+  openRuleDiagnosis: (rule: RuleCardRule) => void;
+  renderRuleActions: (rule: RuleCardRule, menuOnly?: boolean, tableCompact?: boolean, details?: RuleDetailsAction) => ReactElement;
 };
 
 export function useRuleActionsRenderer(ctx: UseRuleActionsRendererContext): UseRuleActionsRendererResult {
   const { forwardGroupById, resetTrafficMutation, user, setSelfTestRule, ruleCardUi, confirmResetTraffic, confirmDeleteRule } = ctx;
-  const renderRuleActions = (rule: RuleCardRule, menuOnly = false, tableCompact = false) => {
-    const ruleCategory = getRuleCategory(rule, forwardGroupById);
-    const isForwardChainRule = ruleCategory === "chain";
-    const probeMethod = ruleLatencyProbeMethodForRule(rule);
+  const openRuleDiagnosis = (rule: RuleCardRule) => setSelfTestRule({
+    id: rule.id,
+    name: rule.name,
+    isForwardChain: getRuleCategory(rule, forwardGroupById) === "chain",
+    chainKernel: !isUserspaceForwardType(rule.forwardType),
+    probeMethod: ruleLatencyProbeMethodForRule(rule),
+  });
+  const renderRuleActions = (rule: RuleCardRule, menuOnly = false, tableCompact = false, details?: RuleDetailsAction) => {
     // 哪条规则正在重置看 mutation 自己记的 variables，不另存一份目标
     const resettingVariables = resetTrafficMutation.variables;
     const resetting = resetTrafficMutation.isPending && resettingVariables?.scope === "rule" && Number(resettingVariables.ruleId) === Number(rule.id);
@@ -39,7 +46,7 @@ export function useRuleActionsRenderer(ctx: UseRuleActionsRendererContext): UseR
       label: "诊断",
       ariaLabel: `诊断 ${rule.name}：转发链路自测`,
       icon: <Stethoscope className="h-3.5 w-3.5" />,
-      onSelect: () => setSelfTestRule({ id: rule.id, name: rule.name, isForwardChain: isForwardChainRule, chainKernel: !isUserspaceForwardType(rule.forwardType), probeMethod }),
+      onSelect: () => openRuleDiagnosis(rule),
     };
     const editAction = { key: "edit", label: "编辑", ariaLabel: `编辑 ${rule.name}`, icon: <Pencil className="h-3.5 w-3.5" />, onSelect: () => ruleCardUi.openEdit(rule) };
     return (
@@ -49,6 +56,11 @@ export function useRuleActionsRenderer(ctx: UseRuleActionsRendererContext): UseR
           : readOnly ? [testAction] : [testAction, editAction]}
         menu={[
           ...(tableCompact ? [testAction] : []),
+          ...(details ? [{
+            key: "details",
+            label: details.open ? "收起流量详情" : "展开流量详情",
+            onSelect: details.toggle,
+          }] : []),
           {
             key: "reset",
             label: resetting ? "正在重置统计" : "重置统计",
@@ -64,5 +76,5 @@ export function useRuleActionsRenderer(ctx: UseRuleActionsRendererContext): UseR
       />
     );
   };
-  return { renderRuleActions };
+  return { openRuleDiagnosis, renderRuleActions };
 }

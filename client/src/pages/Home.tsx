@@ -93,7 +93,7 @@ function DashboardContent() {
     顶上那几个数和「需要关注」：5 秒一刷（原来 15 秒，加上服务端先给旧值，实际慢半分钟），
     切回这个标签页时立刻再拉一次 —— 手机上切出去处理完再回来，列表应该已经是新的。
   */
-  const { data: health, isLoading: healthLoading, refetch: refetchHealth } = trpc.dashboard.health.useQuery(undefined, {
+  const { data: health, isLoading: healthLoading, isFetching: healthRefreshing, refetch: refetchHealth } = trpc.dashboard.health.useQuery(undefined, {
     refetchInterval: pollingInterval("fast"),
     refetchOnWindowFocus: "always",
     placeholderData: (previousData) => previousData,
@@ -229,6 +229,7 @@ function DashboardContent() {
       breakdown={visibleTrafficBreakdown}
       breakdownLoading={breakdownLoading}
       showRanking={!hive}
+      hive={hive}
       totals={trafficTotals}
       totalsLoading={trafficTotalsLoading}
       chartError={chartFailure ? <QueryErrorState compact label="流量走势" {...chartFailure} /> : undefined}
@@ -281,18 +282,14 @@ function DashboardContent() {
         <HiveOverview
           health={health}
           loading={healthLoading}
+          refreshing={healthRefreshing}
           isAdmin={isAdmin}
           canForward={canForward}
           recentBytes={recentBytes}
           onRefresh={() => { void refetchHealth(); }}
-          onOpen={setLocation}
-          attention={attentionListed ? attentionSection : null}
           quickStart={quickStart}
           traffic={trafficSection}
           account={accountSection}
-          map={map}
-          breakdown={visibleTrafficBreakdown}
-          breakdownError={breakdownFailure ? <QueryErrorState compact label="流量排行" {...breakdownFailure} /> : undefined}
         />
         <MobileAppSettings snapshot={mobileReminderSnapshot} />
       </>

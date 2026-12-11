@@ -25,7 +25,9 @@ import {
   SidebarGroupLabel,
 } from "@/components/ui/sidebar";
 import { useTheme } from "@/contexts/ThemeContext";
-import { UiThemeQuickSwitch } from "@/components/UiThemeQuickSwitch";
+import { UiThemeDot, UiThemeQuickSwitch } from "@/components/UiThemeQuickSwitch";
+import { useUiThemeOptions } from "@/hooks/useUiThemeOptions";
+import { setUiThemeOverride } from "@/lib/personalizationTheme";
 import { LanguageMenuItem } from "@/components/LanguageSwitcher";
 import {
   LayoutDashboard,
@@ -64,7 +66,9 @@ import {
   RefreshCw,
   ExternalLink,
   Globe2,
+  Bell,
   BellOff,
+  Clock3,
   Puzzle,
   Search,
   Activity,
@@ -403,6 +407,7 @@ function DashboardLayoutContent({
   const uiTheme = useUiTheme();
   const hive = uiTheme === "nex-hive";
   const openMobileRef = useRef(openMobile);
+  const [hiveThemePickerOpen, setHiveThemePickerOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   /*
     外壳常驻以后换页不再整页重挂，原来顺带「归零」的东西要自己做：滚动位置回到
@@ -1415,6 +1420,7 @@ function DashboardLayoutContent({
 
   const mobileNavValue = {
     overflow: tabBarPlan.overflow as MobileNavEntry[],
+    destinations: commandItems,
     currentPath,
     navigate: navigateToDestination,
     account: {
@@ -1628,10 +1634,16 @@ function DashboardLayoutContent({
   const pearl = uiTheme === "pearl";
   const sidebarHasBrand = pearl || (hive && !isMobile);
   const hiveNetworkPaths = ["/rules", "/tunnels", "/topology", "/hosts"];
+  const hiveManagementPaths = ["/client-subscriptions", "/insights", "/settings"];
+  const hiveSidebarDestinations = [...primaryMenuItems, ...sidebarManagementItems];
+  const hiveNavItems = (paths: string[]) => paths.flatMap((path) => hiveSidebarDestinations.filter((item) => item.path === path));
   const sidebarPrimaryGroups = hive ? [
-    { label: "工作空间", items: primaryMenuItems.filter((item) => !hiveNetworkPaths.includes(item.path)) },
-    { label: "网络", items: hiveNetworkPaths.flatMap((path) => primaryMenuItems.filter((item) => item.path === path)) },
+    { label: "工作区", items: hiveNavItems(["/"]) },
+    { label: "网络", items: hiveNavItems(hiveNetworkPaths) },
+    { label: "管理", items: hiveNavItems(hiveManagementPaths) },
   ] : [{ label: "工作空间", items: primaryMenuItems }];
+  const hiveCanOpenActivity = commandItems.some((item) => item.path === "/insights");
+  const hiveCanOpenAnnouncements = commandItems.some((item) => item.path === "/announcements");
   /*
     页面往下滚了没有：液态玻璃主题手机上顶栏是透明的（logo 直接压在壁纸上），滚起来内容会从顶栏底下
     清清楚楚地透出来、和「NEX」叠在一起（2026-11 用户截图）。滚了就给顶栏一层磨砂，回到顶上再撤掉。
@@ -1663,8 +1675,8 @@ function DashboardLayoutContent({
               title="查找功能（Ctrl / ⌘ K）"
             >
               <Search className="h-4 w-4" aria-hidden="true" />
-              <span className="workspace-appbar-search-label">搜索</span>
-              <kbd className="workspace-appbar-kbd">⌘K</kbd>
+              <span className="workspace-appbar-search-label">{hive ? "搜索功能" : "搜索"}</span>
+              <kbd className="workspace-appbar-kbd">{hive ? "Ctrl K" : "⌘K"}</kbd>
             </button>
   );
   /* 顶栏的深浅色按钮：用户要顶栏 UI 不变（2026-10-21），不并进调色盘菜单 */
@@ -1749,6 +1761,7 @@ function DashboardLayoutContent({
                 {compactLayout ? <Check className="ml-auto h-4 w-4 text-primary" aria-hidden="true" /> : null}
               </DropdownMenuItem>
               {/* 界面语言：中英互换，记在这台设备上（见 client/src/i18n） */}
+              {hive && <DropdownMenuItem onSelect={() => setHiveThemePickerOpen(true)}>界面主题</DropdownMenuItem>}
               <LanguageMenuItem />
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -1789,6 +1802,8 @@ function DashboardLayoutContent({
       </header>
   ) : null;
 
+  const hiveBrandMark = hive ? <span className="hive-brand-mark"><Network aria-hidden="true" /></span> : logoMark;
+
   const mainAppbar = (
     <header className={cn("workspace-appbar", hive && "hive-appbar")} data-scrolled={appbarScrolled ? "" : undefined}>
       <div className="workspace-appbar-inner">
@@ -1804,22 +1819,24 @@ function DashboardLayoutContent({
         ) : null}
         {hive && !isMobile ? (
           <nav className="hive-breadcrumb" aria-label="当前位置">
-            <span>工作空间</span>
+            <span>工作区</span>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             <strong>{activeMenuItem?.label ?? siteTitle}</strong>
           </nav>
         ) : (
           <button type="button" className="workspace-appbar-brand" onClick={() => navigateFromSidebar("/")} title={siteTitle}>
-            {logoMark}
+            {hiveBrandMark}
             <span className="workspace-appbar-title">{siteTitle}</span>
-            {publicInfo?.version ? <span className="workspace-appbar-version">v{String(publicInfo.version).replace(/^v/i, "")}</span> : null}
+            {!hive && publicInfo?.version ? <span className="workspace-appbar-version">v{String(publicInfo.version).replace(/^v/i, "")}</span> : null}
           </button>
         )}
         {deepspaceTopNav ? renderTopNav() : null}
         <div className="workspace-appbar-actions">
           {appbarSearchButton}
           {appbarThemeButton}
-          <UiThemeQuickSwitch />
+          {!hive && <UiThemeQuickSwitch />}
+          {hive && !isMobile && hiveCanOpenActivity && <button type="button" className="workspace-appbar-icon" aria-label="最近动态" onClick={() => navigateFromSidebar("/insights?tab=events")}><Clock3 className="h-4 w-4" aria-hidden="true" /></button>}
+          {hive && !isMobile && hiveCanOpenAnnouncements && <button type="button" className="workspace-appbar-icon" aria-label="公告" onClick={() => navigateFromSidebar("/announcements")}><Bell className="h-4 w-4" aria-hidden="true" /></button>}
           {(!hive || isMobile) && (
             <DropdownMenu open={accountMenuOpen} onOpenChange={setAccountMenuOpen} modal={false}>
               <DropdownMenuTrigger asChild>
@@ -1829,7 +1846,7 @@ function DashboardLayoutContent({
                   title={accountDisplayName}
                   aria-label={`账户：${accountDisplayName}`}
                 >
-                  <UserAvatar user={user as any} className="h-7 w-7 shrink-0" />
+                  {hive ? <span className="hive-account-initial" aria-hidden="true">{Array.from(accountDisplayName.trim())[0]?.toUpperCase() || "N"}</span> : <UserAvatar user={user as any} className="h-7 w-7 shrink-0" />}
                 </button>
               </DropdownMenuTrigger>
               {accountMenuContent}
@@ -1872,13 +1889,13 @@ function DashboardLayoutContent({
           <SidebarHeader className={pearl ? "fx-pearl-sidebar-header" : "hive-sidebar-header"}>
             {isDesktopCollapsed ? (
               <button type="button" onClick={toggleSidebar} className={pearl ? "fx-pearl-sidebar-logo-button" : "hive-sidebar-logo-button"} aria-label="展开导航" title={siteTitle}>
-                {logoMark}
+                {hiveBrandMark}
               </button>
             ) : (
               <>
                 <button type="button" className={pearl ? "fx-pearl-sidebar-brand" : "hive-sidebar-brand"} onClick={() => navigateFromSidebar("/")} title={siteTitle}>
-                  {logoMark}
-                  <span className={pearl ? "fx-pearl-sidebar-title" : "hive-sidebar-title"}>{siteTitle}</span>
+                  {hiveBrandMark}
+                  <span className={pearl ? "fx-pearl-sidebar-title" : "hive-sidebar-title"}>{siteTitle}{hive && <small>网络控制台</small>}</span>
                 </button>
                 {!isMobile ? (
                   <button type="button" onClick={toggleSidebar} className={pearl ? "fx-pearl-sidebar-toggle" : "hive-sidebar-toggle"} aria-label="收起导航">
@@ -1902,7 +1919,7 @@ function DashboardLayoutContent({
             </SidebarGroup>
           ))}
 
-          {sidebarManagementItems.length > 0 && (
+          {!hive && sidebarManagementItems.length > 0 && (
             <SidebarGroup className={cn("mt-1 shrink-0 pt-2 mobile-sidebar-group mobile-sidebar-admin-group", !mobileAuth.isNative && "border-t border-sidebar-border/50", mobileAuth.isNative && "mt-0 pt-2 border-t border-sidebar-border/50")}>
               <SidebarGroupLabel className="text-xs text-muted-foreground uppercase tracking-wider">
                 {isAdmin ? "管理与账户" : "工具与账户"}
@@ -1913,7 +1930,7 @@ function DashboardLayoutContent({
             </SidebarGroup>
           )}
 
-          {otherMenuItems.length > 0 && (
+          {!hive && otherMenuItems.length > 0 && (
             <SidebarGroup className={cn("mt-1 shrink-0 pt-2 mobile-sidebar-group mobile-sidebar-admin-group", !mobileAuth.isNative && "border-t border-sidebar-border/50", mobileAuth.isNative && "mt-0 pt-2 border-t border-sidebar-border/50")}>
               <SidebarGroupLabel className="text-xs text-muted-foreground uppercase tracking-wider">
                 扩展
@@ -2012,10 +2029,12 @@ function DashboardLayoutContent({
             <DropdownMenu open={accountMenuOpen} onOpenChange={setAccountMenuOpen} modal={false}>
               <DropdownMenuTrigger asChild>
                 <button type="button" className={pearl ? "fx-pearl-user-card" : "hive-user-card"} title={accountDisplayName} aria-label={`账户：${accountDisplayName}`}>
-                  <UserAvatar user={user as any} className={pearl ? "fx-pearl-user-avatar shrink-0" : "hive-user-avatar shrink-0"} />
+                  <span className={pearl ? "fx-pearl-user-avatar shrink-0" : "hive-user-avatar shrink-0"}>
+                    {hive ? <span className="hive-account-initial" aria-hidden="true">{Array.from(accountDisplayName.trim())[0]?.toUpperCase() || "N"}</span> : <UserAvatar user={user as any} className="h-full w-full" />}
+                  </span>
                   <span className={pearl ? "fx-pearl-user-text" : "hive-user-text"}>
-                    <span className={pearl ? "fx-pearl-user-name" : "hive-user-name"}>{accountDisplayName}</span>
-                    <span className={pearl ? "fx-pearl-user-role" : "hive-user-role"}>{pearlAccountRole}</span>
+                    <span className={pearl ? "fx-pearl-user-name" : "hive-user-name"}>{hive ? "我的工作区" : accountDisplayName}</span>
+                    <span className={pearl ? "fx-pearl-user-role" : "hive-user-role"}>{hive ? (isAdmin ? "管理员" : "用户") : pearlAccountRole}</span>
                   </span>
                 </button>
               </DropdownMenuTrigger>
@@ -2127,13 +2146,14 @@ function DashboardLayoutContent({
           </div>
         </footer>
         {isMobile && !pearl ? (
-          <IosTabBar plan={tabBarPlan} currentPath={currentPath} onNavigate={(path) => navigateFromSidebar(path)} />
+          <IosTabBar plan={tabBarPlan} currentPath={currentPath} highlightOverflow={!hive} onNavigate={(path) => navigateFromSidebar(path)} />
         ) : null}
       </SidebarInset>
       </div>
 
       <WorkspaceCommand open={commandOpen} onOpenChange={setCommandOpen} items={commandItems} currentPath={currentPath} onNavigate={navigateToDestination} />
 
+      {hive && hiveThemePickerOpen && <HiveThemePicker currentTheme={uiTheme} onClose={() => setHiveThemePickerOpen(false)} />}
       <Dialog open={showUpgradeDialog} onOpenChange={setShowUpgradeDialog}>
         <DialogContent className="w-[calc(100vw-2rem)] max-w-[560px] overflow-x-hidden sm:max-w-xl">
           <DialogTitle className="flex items-center gap-2">
@@ -2703,5 +2723,24 @@ function DashboardLayoutContent({
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+function HiveThemePicker({ currentTheme, onClose }: { currentTheme: string; onClose: () => void }) {
+  const options = useUiThemeOptions();
+  const select = (id: string | null) => { setUiThemeOverride(id); onClose(); };
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogTitle>界面主题</DialogTitle>
+        <DialogDescription>只在这台设备上生效。</DialogDescription>
+        <div className="grid gap-1.5">
+          <Button variant="outline" onClick={() => select(null)}>跟随站点默认</Button>
+          {options.map((theme) => <Button key={theme.id} variant="outline" className="justify-start" onClick={() => select(theme.id)}>
+            <UiThemeDot theme={theme} />{theme.name}{currentTheme === theme.id && <Check className="ml-auto" aria-label="当前主题" />}
+          </Button>)}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

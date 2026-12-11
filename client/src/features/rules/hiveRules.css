@@ -1,0 +1,390 @@
+[data-hive-rules] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 14px;
+}
+
+[data-hive-rules] > * {
+  margin-block: 0;
+}
+
+[data-hive-rules] .workspace-header {
+  align-items: flex-start;
+}
+
+[data-hive-rules] .workspace-header-chips {
+  gap: 10px;
+  margin-top: 8px;
+}
+
+[data-hive-rules] .workspace-header-actions button {
+  min-height: 36px;
+  border-radius: var(--fx-radius-control);
+}
+
+.hive-rule-list {
+  min-width: 0;
+  border: 1px solid var(--fx-stroke-weak);
+  border-radius: var(--hive-panel-radius);
+  background: var(--fx-l1-surface);
+}
+
+[data-hive-rules] .fx-list-controls {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+[data-hive-rules] .fx-list-controls > * {
+  min-width: 0;
+  margin-block: 0;
+}
+
+[data-hive-rules] .workspace-tabs-list {
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-hive-rules] .workspace-tabs-list .workspace-tab {
+  height: 32px;
+  min-height: 32px;
+  gap: 4px;
+  padding-inline: 9px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+[data-hive-rules] .workspace-tabs-list .workspace-tab[data-state="active"] {
+  border-color: color-mix(in srgb, var(--fx-accent) 20%, transparent);
+  background: var(--fx-accent-soft);
+  color: var(--fx-accent);
+  box-shadow: none;
+}
+
+[data-hive-rules] .workspace-tab-count {
+  min-width: auto;
+  padding: 0;
+  background: transparent;
+  color: var(--fx-text-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hive-rule-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hive-rule-search {
+  min-width: 0;
+  flex: 1;
+}
+
+.hive-rule-toolbar > [data-slot="button"],
+[data-hive-rules] .hive-rule-field {
+  height: 36px;
+  min-height: 36px;
+  border: 1px solid var(--fx-stroke-base);
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+.hive-rule-toolbar > [data-slot="button"] {
+  flex: none;
+}
+
+.hive-rule-toolbar > [data-slot="button"][data-active] {
+  border-color: var(--fx-accent);
+  background: var(--fx-accent-soft);
+  color: var(--fx-accent);
+}
+
+.hive-rule-toolbar > [data-slot="button"] svg {
+  width: 15px;
+  height: 15px;
+}
+
+.hive-rule-toolbar > [aria-label="列设置"] > span {
+  display: none;
+}
+
+.hive-rule-toolbar > [aria-label="列设置"] {
+  width: 36px;
+  padding-inline: 0;
+}
+
+
+.hive-rule-filters:not([hidden]) {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-hive-rules] .hive-rule-list [data-slot="card"] {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.hive-rule-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  padding: 2px 6px;
+  background: var(--fx-l3-control-fill);
+  color: var(--fx-text-muted);
+  font-size: 10px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.hive-rule-status::before {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.hive-rule-status[data-state="running"] {
+  background: var(--fx-healthy-soft);
+  color: var(--fx-healthy-text);
+}
+
+.hive-rule-status[data-state="pending"] {
+  background: var(--fx-warn-soft);
+  color: var(--fx-warn-text);
+}
+
+.hive-rule-status[data-state="error"] {
+  background: var(--fx-down-soft);
+  color: var(--fx-down-text);
+}
+
+.hive-rule-diagnose {
+  display: grid;
+  width: 27px;
+  height: 26px;
+  flex: none;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--fx-accent);
+}
+
+.hive-rule-diagnose:hover {
+  background: var(--fx-hover);
+}
+
+.hive-rule-diagnose svg {
+  width: 15px;
+  height: 15px;
+}
+
+.hive-rule-list .fx-rule-card-placeholder {
+  min-height: 63px;
+  border-radius: 0;
+  border-top: 1px solid var(--fx-stroke-weak);
+}
+
+.hive-rule-list th {
+  height: 35px;
+  border-top: 1px solid var(--fx-stroke-weak);
+  font-size: 11px;
+}
+
+.hive-rule-list td {
+  height: 60px;
+  font-size: 12px;
+}
+
+.hive-rule-name-button {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--fx-text);
+  font-weight: 650;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hive-rule-name-button:hover {
+  color: var(--fx-accent);
+}
+
+.hive-rule-footer {
+  border-top: 1px solid var(--fx-stroke-weak);
+  padding: 10px 14px;
+  color: var(--fx-text-muted);
+  font-size: 11px;
+}
+
+@media (max-width: 767px) {
+  [data-hive-rules] {
+    gap: 10px;
+  }
+
+  [data-hive-rules] .workspace-header-actions {
+    gap: 4px;
+  }
+
+  [data-hive-rules] .workspace-header-title {
+    white-space: nowrap;
+  }
+
+  [data-hive-rules] .workspace-header-chips {
+    flex-wrap: wrap;
+    gap: 4px 7px;
+  }
+
+  [data-hive-rules] .fx-head-chip {
+    font-size: 10px;
+  }
+
+  [data-hive-rules] .workspace-header-aside {
+    display: none;
+  }
+
+  [data-hive-rules] .fx-list-controls {
+    gap: 6px;
+    padding: 8px;
+  }
+
+  [data-hive-rules] .workspace-tabs-list {
+    gap: 1px;
+  }
+
+  [data-hive-rules] .workspace-tabs-list .workspace-tab {
+    height: 29px;
+    min-height: 29px;
+    gap: 3px;
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+
+  .hive-rule-toolbar > [data-slot="button"],
+  [data-hive-rules] .hive-rule-field {
+    height: 33px;
+    min-height: 33px;
+  }
+}
+
+/* Hive's compact default: all editing controls live in the opened rule. */
+.hive-rule-line { position:relative; border-top:1px solid var(--fx-stroke-weak); min-width:0; }
+.hive-rule-line-open { width:100%; min-height:72px; padding:10px 11px; display:grid; align-items:center; grid-template-columns:minmax(0,1fr) auto auto; grid-template-areas:"name status status" "route latency arrow"; gap:7px 10px; text-align:start; }
+.hive-rule-line-open:hover,.hive-rule-line-open:focus-visible { background:var(--fx-hover); }
+.hive-rule-line-name { grid-area:name; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; line-height:1.25; font-weight:650; }
+.hive-rule-line-open .hive-rule-status { grid-area:status; justify-self:end; padding:4px 8px; border:1px solid color-mix(in srgb,currentColor 15%,transparent); }
+.hive-rule-line-route { grid-area:route; color:var(--fx-text-muted); font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hive-rule-line-latency { grid-area:latency; min-width:6ch; text-align:center; color:var(--fx-text-muted); font-size:10px; font-weight:650; font-variant-numeric:tabular-nums; }
+.hive-rule-line-latency[data-available="true"] { color:var(--fx-healthy-text); }
+.hive-rule-line-chevron { grid-area:arrow; width:15px; height:15px; color:var(--fx-text-muted); justify-self:end; }
+.hive-rule-line-drag { position:absolute; right:9px; bottom:8px; }
+.hive-diagnosis-total { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 11px; border:1px solid var(--fx-stroke-weak); border-radius:12px; background:var(--fx-l3-control); }
+.hive-diagnosis-total > div { display:grid; gap:2px; color:var(--fx-text-muted); font-size:11px; }
+.hive-diagnosis-total > div > strong { font-size:22px; line-height:1.25; color:var(--fx-text); font-variant-numeric:tabular-nums; }
+.hive-diagnosis-segments { margin-top:5px; }
+.hive-diagnosis-segments li { display:flex; align-items:center; gap:8px; min-height:43px; padding:7px 0; font-size:11px; }
+.hive-diagnosis-segments li+li { border-top:1px solid var(--fx-stroke-weak); }
+.hive-diagnosis-icon { display:grid; flex:0 0 25px; height:25px; place-items:center; border-radius:8px; background:var(--fx-accent-soft); color:var(--fx-accent); }
+.hive-diagnosis-icon svg { width:13px; height:13px; }
+.hive-diagnosis-segment-copy { flex:1; min-width:0; overflow-wrap:anywhere; }
+.hive-diagnosis-segment-copy small { display:block; color:var(--fx-text-muted); }
+.hive-diagnosis-management summary { cursor:pointer; color:var(--fx-text-muted); font-size:11px; }
+.hive-diagnosis-management > div { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+[data-hive-diagnosis] [role="tablist"] { width:100%; justify-content:stretch; border-bottom:1px solid var(--fx-stroke-weak); border-radius:0; background:none; padding:0; }
+[data-hive-diagnosis] [role="tab"] { flex:1; min-width:0; padding-inline:4px; border-radius:0; border-bottom:2px solid transparent; font-size:11px; }
+[data-hive-diagnosis] [role="tab"][data-state="active"] { color:var(--fx-accent); border-bottom-color:var(--fx-accent); background:none; }
+[data-hive-diagnosis] .hive-diagnosis-footer { flex-wrap:nowrap; }
+[data-hive-diagnosis] .hive-diagnosis-footer > button { flex:1; width:auto; }
+@media (max-width:380px) { [data-hive-diagnosis] .hive-diagnosis-footer { flex-wrap:wrap; } }
+
+html[data-ui-theme="nex-hive"] [data-hive-rules] .workspace-tabs-list { background:transparent; }
+html[data-ui-theme="nex-hive"] [data-hive-rules] .workspace-tab[data-state="active"] .workspace-tab-count { color:var(--fx-text-muted); }
+
+.hive-rule-type { display:block; color:var(--fx-text-muted); font-size:10px; }
+.hive-rule-table-path { display:grid; min-width:0; color:var(--fx-text-muted); font-size:11px; }
+.hive-rule-table-path span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (min-width:1024px) {
+  [data-hive-rule-open] .hive-rule-list { margin-inline-end:calc(min(334px,30vw) + 13px); }
+  html[data-ui-theme="nex-hive"] .dialog-positioner:has(> [data-hive-diagnosis]) { --hive-diagnosis-top:212px; padding-inline-end:28px; }
+  html[data-ui-theme="nex-hive"] .dialog-panel[data-hive-diagnosis] { width:min(334px,30vw); }
+  html[data-ui-theme="nex-hive"] .dialog-overlay:has(+ .dialog-positioner > [data-hive-diagnosis]) { --dialog-overlay-tint:transparent; }
+}
+
+.hive-diagnosis-meta { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 8px; }
+.hive-diagnosis-management[open] { flex:1 0 100%; }
+[data-hive-diagnosis] .hive-diagnosis-footer > :first-child { flex:0 0 auto; }
+@media (max-width:767px) {
+  html[data-ui-theme="nex-hive"] [data-hive-rules] .workspace-header-main { gap:4px; }
+  html[data-ui-theme="nex-hive"] [data-hive-rules] .workspace-header-actions > button { height:32px; min-height:32px; padding:0 9px; font-size:11px; }
+  html[data-ui-theme="nex-hive"] [data-hive-rules] .workspace-header-actions > button svg { width:13px; height:13px; }
+}
+
+html[data-ui-theme="nex-hive"] [data-hive-rules] .workspace-tabs { padding:0; background:transparent; }
+html[data-ui-theme="nex-hive"] [data-hive-rules] .fx-rules-table th { background:var(--fx-l1-surface); }
+@media (max-width:767px) {
+ html[data-ui-theme="nex-hive"] [data-hive-rules] .workspace-header { padding-bottom:0; }
+ html[data-ui-theme="nex-hive"] [data-hive-rules] .workspace-header-chips { line-height:15px; }
+}
+@media (min-width:1024px) {
+ html[data-ui-theme="nex-hive"] [data-hive-rules] .workspace-header-main { gap:20px; }
+}
+@media(max-width:767px) { html[data-ui-theme="nex-hive"] [data-hive-rules] .fx-list-controls { padding-bottom:10px; } }
+
+.hive-rule-list { font-size:14px; line-height:normal; }
+.hive-rule-line-open .hive-rule-status { border-radius:30px; }
+@media(max-width:767px) {
+ html[data-ui-theme="nex-hive"] [data-hive-rules] .workspace-tab { font-size:10px; }
+ html[data-ui-theme="nex-hive"] .hive-rule-toolbar > [data-slot="button"] { height:32px; min-height:32px; font-size:10px; }
+}
+
+html[data-ui-theme="nex-hive"] [data-hive-diagnosis] { gap:10px; font-size:14px; }
+[data-hive-diagnosis] [data-slot="dialog-title"] { font-size:16px; font-weight:700; line-height:1.25; }
+[data-hive-diagnosis] [data-slot="dialog-description"] { color:var(--fx-text-muted); font-size:11px; }
+[data-hive-diagnosis] [data-fx-dialog-close] { width:29px; height:29px; min-height:29px; border:1px solid var(--fx-stroke-weak); border-radius:10px; }
+[data-hive-diagnosis] .hive-diagnosis-total { padding:8px 11px; }
+[data-hive-diagnosis] .hive-diagnosis-total > div > strong { letter-spacing:-.055em; }
+[data-hive-diagnosis] .hive-diagnosis-footer { padding-top:9px; }
+[data-hive-diagnosis] .hive-diagnosis-footer button { min-height:36px; border-radius:10px; font-size:12px; }
+@media(max-width:767px) {
+ html[data-ui-theme="nex-hive"] .dialog-panel[data-hive-diagnosis] { padding-inline:13px; }
+ html[data-ui-theme="nex-hive"] .dialog-panel[data-hive-diagnosis]::before { content:""; width:34px; height:3px; margin:-8px auto 0; border-radius:20px; background:var(--fx-stroke-weak); }
+ [data-hive-diagnosis] .hive-diagnosis-footer button { min-height:32px; font-size:11px; }
+}
+
+@media(min-width:768px) {
+ html[data-ui-theme="nex-hive"] [data-hive-rules] .workspace-header-meta,
+ html[data-ui-theme="nex-hive"] [data-hive-rules] .workspace-header-meta > .text-meta { font-size:12px; }
+ html[data-ui-theme="nex-hive"] [data-hive-rules] .workspace-tab { font-size:11px; padding-block:0; }
+ .hive-rule-name-button { line-height:normal; }
+}
+
+html[data-ui-theme="nex-hive"] .hive-rule-field {
+  display:flex; align-items:center; gap:8px; padding-inline:10px; border-color:var(--fx-stroke-weak);
+  background:var(--fx-l3-control-fill); color:var(--fx-text-muted);
+}
+html[data-ui-theme="nex-hive"] .hive-rule-field:focus-within { border-color:var(--fx-accent); }
+.hive-rule-field-icon { width:15px; height:15px; flex:none; }
+html[data-ui-theme="nex-hive"] .hive-rule-field > .hive-rule-field-input {
+  width:100%; min-width:0; height:auto; border:0; border-radius:0; background:none;
+  padding:0; font:inherit; color:var(--fx-text);
+}
+.hive-rule-field-clear { display:grid; place-items:center; flex:0 0 24px; height:24px; min-height:24px; border-radius:6px; }
+.hive-rule-field-clear:hover { background:var(--fx-hover); }
+@media(max-width:767px) {
+ html[data-ui-theme="nex-hive"] .hive-rule-field { font-size:11px; }
+}

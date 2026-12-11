@@ -33,11 +33,13 @@ export function IosTabBar({
   currentPath,
   onNavigate,
   className,
+  highlightOverflow = true,
 }: {
   plan: TabBarPlan;
   currentPath: string;
   onNavigate: (path: string) => void;
   className?: string;
+  highlightOverflow?: boolean;
 }) {
   /*
     按下的那一格先亮，再换页。换页要把整页渲染一遍（转发规则页在慢手机上要一两百毫秒），
@@ -53,7 +55,8 @@ export function IosTabBar({
     return () => window.clearTimeout(timer);
   }, [pendingPath]);
   if (!plan.tabs.length) return null;
-  const active = activeTabPath(plan, pendingPath ?? currentPath);
+  const path = pendingPath ?? currentPath;
+  const active = highlightOverflow ? activeTabPath(plan, path) : plan.tabs.find((tab) => tab.path === path)?.path;
   const press = (path: string) => {
     if (path === pendingPath) return;
     setPendingPath(path);

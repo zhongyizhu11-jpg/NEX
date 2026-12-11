@@ -1,6 +1,8 @@
-import { ChevronRight, LogOut } from "lucide-react";
+import { ChevronRight, LogOut, Search } from "lucide-react";
 
 import DashboardLayout from "@/components/DashboardLayout";
+import { useUiTheme } from "@/hooks/useUiTheme";
+import { Button } from "@/components/ui/button";
 import WorkspaceHeader from "@/components/WorkspaceHeader";
 import {
   GroupedList,
@@ -30,7 +32,6 @@ export default function MorePage() {
   */
   return (
     <DashboardLayout>
-      <WorkspaceHeader title="更多" />
       <MoreContent />
     </DashboardLayout>
   );
@@ -38,6 +39,7 @@ export default function MorePage() {
 
 function MoreContent() {
   const nav = useMobileNav();
+  const hive = useUiTheme() === "nex-hive";
 
   if (!nav) {
     /*
@@ -45,9 +47,28 @@ function MoreContent() {
       空列表让人以为自己权限不够。
     */
     return (
-      <p className="py-8 text-center text-secondary-type text-muted-foreground">
+      <><WorkspaceHeader title="更多" /><p className="py-8 text-center text-secondary-type text-muted-foreground">
         「更多」是手机端的功能入口。在这个宽度上，左侧边栏已经列出了全部功能。
-      </p>
+      </p></>
+    );
+  }
+
+  if (hive) {
+    const order = ["/", "/rules", "/tunnels", "/topology", "/hosts", "/client-subscriptions", "/insights", "/settings"];
+    const destinations = nav.destinations ?? nav.overflow;
+    const preferred = order.flatMap((path) => destinations.find((item) => item.path === path) ?? []);
+    const renderEntry = (item: (typeof destinations)[number]) => (
+      <button key={item.path} className="hive-more-tile" type="button" onClick={() => nav.navigate(item)}>
+        <span><item.icon aria-hidden="true" /></span>{item.label}
+        {item.badge ? <small>{item.badge}</small> : null}
+      </button>
+    );
+    return (
+      <div className="hive-more">
+        <WorkspaceHeader title="更多" actions={<Button variant="outline" onClick={nav.onOpenSearch}><Search aria-hidden="true" />搜索功能</Button>} />
+        <nav className="hive-more-grid" aria-label="常用功能">{preferred.map(renderEntry)}</nav>
+        {/* The permission-filtered search still includes supplemental functions. */}
+      </div>
     );
   }
 
@@ -70,6 +91,8 @@ function MoreContent() {
   }
 
   return (
+    <>
+    <WorkspaceHeader title="更多" />
     <GroupedList className="pb-2">
       <ListSection header="账户">
         <ListRow
@@ -126,5 +149,6 @@ function MoreContent() {
         />
       </ListSection>
     </GroupedList>
+    </>
   );
 }

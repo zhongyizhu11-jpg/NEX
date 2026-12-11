@@ -592,3 +592,23 @@ test("多出口负载均衡的诊断：入口只画一次，下面分叉，每�
     for (const ms of ["8 ms", "6 ms", "7 ms"]) assert.ok(html.includes(ms), `应当显示 ${ms}`);
   }
 });
+
+test("Hive diagnosis displays the real total and segments in the compact result list", () => {
+  const parsed = parseLinkTestMessage(JSON.stringify({
+    totalLatencyMs: 26,
+    details: [{ success: true, routeLabel: "入口节点 → 出口节点", latencyMs: 26 }],
+  }));
+  const html = renderToStaticMarkup(<LinkTestProbeView variant="summary-list" parsed={parsed} isSuccess isTesting={false} plannedSegments={plannedSegments} />);
+  assert.match(html, /整链延迟/);
+  assert.match(html, /26 ms/);
+  assert.match(html, /正常/);
+  assert.match(html, /hive-diagnosis-segments/);
+  assert.match(html, /入口节点/);
+  assert.match(html, /出口节点/);
+});
+
+test("Hive diagnosis does not show a previous total as a result while waiting for an Agent", () => {
+  const html = renderToStaticMarkup(<LinkTestProbeView variant="summary-list" parsed={parseLinkTestMessage(null)} fallbackLatencyMs={42} isSuccess={false} isTesting plannedSegments={plannedSegments} />);
+  assert.match(html, /诊断中/);
+  assert.doesNotMatch(html, /42 ms|正常/);
+});

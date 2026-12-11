@@ -8,7 +8,9 @@ import AggregateLinkDialog from "@/components/tunnels/AggregateLinkDialog";
 import { isAggregateLinkTunnel } from "@shared/aggregateLink";
 import TunnelParallelStreamsDialog from "@/components/tunnels/TunnelParallelStreamsDialog";
 import { describeTunnelParallelStreams, normalizeTunnelParallelStreams, tunnelParallelStreamsUnavailableReason } from "@shared/tunnelParallelStreams";
-import { useLocation, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
+import { HiveLinkRow } from "@/features/links/HiveLinkRow";
+import "@/features/links/hiveLinks.css";
 import WorkspaceHeader from "@/components/WorkspaceHeader";
 import { HeaderStatusChips } from "@/components/HeaderStatusChips";
 import { Sparkline } from "@/components/charts/Sparkline";
@@ -108,7 +110,7 @@ import { getTunnelHopIds, getTunnelLoadBalanceExitNames, getTunnelRouteText, tun
 import { trpc } from "@/lib/trpc";
 import { MAX_FORWARD_GROUP_MEMBERS } from "@shared/forwardGroup";
 import { cn } from "@/lib/utils";
-import { Copy, ArrowRightLeft, ChevronRight, Globe, Layers, LayoutGrid, List, LogIn, LogOut, Waypoints, Network, Server, Pencil, Plus, Route, Search, ShieldCheck, Stethoscope, Trash2, Upload, XCircle, Wand2 } from "lucide-react";
+import { Copy, ArrowRightLeft, ChevronRight, Globe, Layers, LayoutGrid, List, LogIn, LogOut, Waypoints, Network, Server, Pencil, Plus, Route, Search, ShieldCheck, SlidersHorizontal, Stethoscope, Trash2, Upload, XCircle, Wand2 } from "lucide-react";
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import { useWarmLazyChunks } from "@/lib/lazyWarm";
@@ -636,6 +638,9 @@ const TUNNEL_SECTION_ITEMS = [
 const TUNNEL_SECTION_STORAGE_KEY = "forwardx.tunnels.section";
 const TUNNEL_VIEW_MODE_STORAGE_KEY = "forwardx.tunnels.viewMode";
 const CHAIN_VIEW_MODE_STORAGE_KEY = "forwardx.forwardGroups.viewMode";
+const HIVE_TUNNEL_VIEW_MODE_STORAGE_KEY = "forwardx.hive.tunnels.viewMode";
+const HIVE_CHAIN_VIEW_MODE_STORAGE_KEY = "forwardx.hive.forwardGroups.viewMode";
+const HIVE_SECTION_ITEMS = TUNNEL_SECTION_ITEMS.map(({ value, label }) => ({ value, label }));
 const MAX_TUNNEL_HOPS = 10;
 const MAX_EXTRA_TUNNEL_EXITS = 4;
 
@@ -1033,17 +1038,26 @@ function TunnelsContent() {
   const [testTunnel, setTestTunnel] = useState<{ id: number; name: string; mode?: string } | null>(null);
   const [preferredViewMode, setViewMode] = useState<TunnelViewMode>(() => getStoredTunnelViewMode());
   const [preferredChainViewMode, setChainViewMode] = useState<TunnelViewMode>(() => getStoredChainViewMode());
+  const [hiveTunnelViewMode, setHiveTunnelViewMode] = useState(() =>
+    readStoredViewMode<TunnelViewMode>(HIVE_TUNNEL_VIEW_MODE_STORAGE_KEY, ["table", "globe", "card"], "table"),
+  );
+  const [hiveChainViewMode, setHiveChainViewMode] = useState(() =>
+    readStoredViewMode<TunnelViewMode>(HIVE_CHAIN_VIEW_MODE_STORAGE_KEY, ["table", "globe", "card"], "table"),
+  );
   const compactLayout = useCompactLayout();
+  const theme = useUiTheme();
+  const isHive = theme === "nex-hive";
   // 深空主题：隧道链路画成一行一条（手机）/ 一张表（桌面），不分卡片和表格两档
-  const dsLinkRows = useUiTheme() === "deepspace";
+  const dsLinkRows = theme === "deepspace";
   const isMobile = useIsMobile();
   /*
     精简布局（桌面）：链路页的几个列表都是表（用户 2026-10-21 定的「条状」）；记住的卡片视图不动，
     回到标准布局还是卡片。3D 图照旧可切。手机上照旧卡片。
   */
-  const forceTable = compactLayout && !isMobile;
-  const viewMode: TunnelViewMode = forceTable && preferredViewMode === "card" ? "table" : preferredViewMode;
-  const chainViewMode: TunnelViewMode = forceTable && preferredChainViewMode === "card" ? "table" : preferredChainViewMode;
+  const [hiveToolsOpen, setHiveToolsOpen] = useState(false);
+  const forceTable = !isHive && compactLayout && !isMobile;
+  const viewMode: TunnelViewMode = isHive ? hiveTunnelViewMode : forceTable && preferredViewMode === "card" ? "table" : preferredViewMode;
+  const chainViewMode: TunnelViewMode = isHive ? hiveChainViewMode : forceTable && preferredChainViewMode === "card" ? "table" : preferredChainViewMode;
   // 精简：「新建链路」上到页头右边，桌面上分类条和搜索框并排成一行（fx-list-controls）；手机上搜索行收成分类条右边一枚图标。
   // 标准布局下这一页整页按原来的样子（页面根带 data-fx-std-page，compact.css 让出去）。
   const mergeListControls = compactLayout;
@@ -1133,7 +1147,7 @@ function TunnelsContent() {
   });
   const isTunnelGlobeView = activeSection === "tunnels" && viewMode === "globe";
   // 叠加没有地图视图：存的是地图就按卡片显示。
-  const tunnelListViewMode: TunnelViewMode = activeSection === "aggregates" && viewMode === "globe" ? "card" : viewMode;
+  const tunnelListViewMode: TunnelViewMode = activeSection === "aggregates" && viewMode === "globe" ? (isHive ? "table" : "card") : viewMode;
   const tunnelMapQuery = trpc.tunnels.mapItems.useInfiniteQuery({
     limit: 100,
     search: linkSearchQuery,
@@ -1844,10 +1858,11 @@ function TunnelsContent() {
     () => pagedTunnels.map((tunnel: any) => Number(tunnel.id)).filter((id: number) => Number.isFinite(id) && id > 0),
     [pagedTunnels],
   );
+  const showTunnelHistory = isTunnelListSection && tunnelListViewMode !== "globe" && (!isHive || tunnelListViewMode === "card");
   const { data: tunnelSparkRows } = trpc.tunnels.latencySparkBatch.useQuery(
     { tunnelIds: sparkTunnelIds, hours: 24, bucketMinutes: 60 },
     {
-      enabled: isTunnelListSection && tunnelListViewMode !== "globe" && sparkTunnelIds.length > 0,
+      enabled: showTunnelHistory && sparkTunnelIds.length > 0,
       refetchInterval: pollingInterval("slow"),
       staleTime: 30_000,
       refetchOnWindowFocus: false,
@@ -1861,7 +1876,7 @@ function TunnelsContent() {
   const { data: tunnelHistoryRows } = trpc.tunnels.latencyHistoryBatch.useQuery(
     { tunnelIds: sparkTunnelIds },
     {
-      enabled: isTunnelListSection && tunnelListViewMode !== "globe" && sparkTunnelIds.length > 0,
+      enabled: showTunnelHistory && sparkTunnelIds.length > 0,
       staleTime: 60_000,
       refetchInterval: pollingInterval("slow"),
       refetchOnWindowFocus: false,
@@ -2867,22 +2882,33 @@ function TunnelsContent() {
       </div>
     );
   };
-  const groupViewMode: "card" | "table" = chainViewMode === "table" ? "table" : "card";
+  const groupViewMode: "card" | "table" = chainViewMode === "table" || (isHive && chainViewMode === "globe") ? "table" : "card";
   const handleViewModeChange = (nextViewMode: TunnelViewMode) => {
+    if (isHive) {
+      setHiveTunnelViewMode(nextViewMode);
+      writeStoredViewMode(HIVE_TUNNEL_VIEW_MODE_STORAGE_KEY, nextViewMode);
+      return;
+    }
     setViewMode(nextViewMode);
     storeTunnelViewMode(nextViewMode);
   };
   const handleChainViewModeChange = (nextViewMode: TunnelViewMode) => {
+    if (isHive) {
+      setHiveChainViewMode(nextViewMode);
+      writeStoredViewMode(HIVE_CHAIN_VIEW_MODE_STORAGE_KEY, nextViewMode);
+      return;
+    }
     setChainViewMode(nextViewMode);
     storeChainViewMode(nextViewMode);
   };
-  const activeViewMode = activeSection === "tunnels"
-    ? viewMode
+  const selectsTunnelView = activeSection === "tunnels" || (isHive && activeSection === "aggregates");
+  const activeViewMode = selectsTunnelView
+    ? tunnelListViewMode
     : activeSection === "chains"
       ? chainViewMode
       : groupViewMode;
   const handleActiveViewModeChange = (nextViewMode: TunnelViewMode) => {
-    if (activeSection === "tunnels") handleViewModeChange(nextViewMode);
+    if (selectsTunnelView) handleViewModeChange(nextViewMode);
     else if (activeSection === "chains") handleChainViewModeChange(nextViewMode);
     else if (nextViewMode !== "globe") handleChainViewModeChange(nextViewMode);
   };
@@ -3422,6 +3448,30 @@ function TunnelsContent() {
       </div>
     );
   };
+  const renderHiveTunnelRow = (tunnel: TunnelListItem, sortable: SortableItemState) => {
+    const { supported, tone, statusText, latencyMs, hasLatency, timeout } = deriveTunnelView(tunnel);
+    const path = tunnelPathOf(tunnel, false, false, true);
+    const first = path.nodes[0];
+    const last = path.nodes.length > 1 ? path.nodes[path.nodes.length - 1] : undefined;
+    const relays = Math.max(0, path.nodes.length - 2);
+    return (
+      <HiveLinkRow
+        name={tunnel.name}
+        pathTitle={path.title}
+        path={first ? `${first.name}${last ? `${relays > 0 ? ` → ${relays} 台中转 → ` : " → "}${last.name}${last.nameSuffix ? ` ${last.nameSuffix}` : ""}` : ""}` : "—"}
+        routeDetails={last?.onActivate ? <Button type="button" variant="outline" onClick={last.onActivate}>{last.activateLabel || "查看出口"}</Button> : undefined}
+        tone={tone}
+        status={tone === "ok" ? "正常" : statusText}
+        statusTitle={statusText}
+        latency={tone !== "off" && hasLatency && latencyMs != null ? `${Math.round(latencyMs)} ms` : tone !== "off" && timeout ? "超时" : undefined}
+        notices={<><TunnelFxpIssueNotice tunnel={tunnel} /><TunnelLinkShapingNotice tunnel={tunnel} /></>}
+        actions={renderTunnelActions(tunnel, supported, true)}
+        enabledSwitch={supported ? renderTunnelEnabledSwitch(tunnel) : undefined}
+        sortable={sortable}
+        reorderPending={tunnelReorderPending}
+      />
+    );
+  };
   const tunnelTableRouteText = (tunnel: any) => {
     const route = getTunnelRouteText(tunnel, hosts);
     const entryGroup = Number(tunnel?.entryGroupId || 0) > 0 ? entryGroupById.get(Number(tunnel.entryGroupId)) : null;
@@ -3439,7 +3489,7 @@ function TunnelsContent() {
     <Button
       type="button"
       variant="outline"
-      className="fx-row-action ml-auto h-9 shrink-0 gap-1.5 rounded-full px-3 max-sm:w-9 max-sm:px-0"
+      className={cn("fx-row-action h-9 shrink-0 gap-1.5 px-3", !isHive && "ml-auto rounded-full max-sm:w-9 max-sm:px-0")}
       disabled={!canCreateGroup}
       title={canCreateGroup ? "不知道建哪一种：说说想要什么，面板推荐一种并打开预填好的新建框" : "至少需要 1 台主机"}
       aria-label="向导：按目标新建"
@@ -3448,13 +3498,13 @@ function TunnelsContent() {
     >
       <Wand2 className="h-4 w-4" />
       {/* 手机上只留图标（页头那一行放不下三个带字的按钮），读屏照样念「向导」 */}
-      <span className="max-sm:sr-only">向导</span>
+      <span className={isHive ? undefined : "max-sm:sr-only"}>向导</span>
     </Button>
   ) : null;
   // 节点池那一页的新建在它自己的标题右边（建池 / 用组建池 / 新建组），这里的「新建链路」和池子无关，不放
   const createButton = (activeSection === "routes" && !linkWizardEnabled) || activeSection === "pools" ? null : (
     <Button
-      className={cn("fx-row-action h-9 shrink-0 gap-1.5 rounded-full px-3.5", !wizardAction && "ml-auto")}
+      className={cn("fx-row-action h-9 shrink-0 gap-1.5 px-3.5", isHive ? "hive-link-create" : "rounded-full", !wizardAction && "ml-auto")}
       disabled={!canCreateActive}
       title={createDisabledTitle}
       onClick={openCreateTypeDialog}
@@ -3466,39 +3516,91 @@ function TunnelsContent() {
   const createLinkAction = wizardAction || createButton ? <>{wizardAction}{createButton}</> : null;
   const headerShowsTunnelStats = activeSection !== "routes" && activeSection !== "pools" && activeSection !== "lines";
 
+  const statusSummary = (
+    <span className="text-meta tabular-nums text-muted-foreground">
+      <AnimatedStatValue
+        as="span"
+        value={headerStat.value}
+        loading={headerStat.loading}
+        cacheKey={headerStat.cacheKey}
+        fallbackValue={headerStat.fallback}
+      />
+    </span>
+  );
+  const viewModeControl = (
+    <ViewModeToggle
+      value={activeViewMode}
+      onChange={handleActiveViewModeChange}
+      items={[
+        /* 精简下桌面只有表（和 3D 图）；卡片那档是标准布局的 */
+        ...(forceTable ? [] : [{ value: "card" as const, label: "卡片视图", icon: LayoutGrid }]),
+        { value: "table", label: "列表视图", icon: List },
+        ...(activeSection === "tunnels" || activeSection === "chains" ? [{ value: "globe" as const, label: "3D 地球视图", icon: Globe, onHover: prefetchReactGlobe }] : []),
+      ]}
+    />
+  );
+  const searchControl = (
+    <div className={cn("relative min-w-0 flex-1", !isHive && "sm:max-w-[340px]")}>
+      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <Input
+        value={linkSearchQuery}
+        onChange={(event) => setLinkSearchQuery(event.target.value)}
+        aria-label="搜索链路" placeholder={isHive ? "搜索链路、入口或出口" : "搜索链路、主机或 IP"}
+        className={isHive ? "hive-link-search w-full pr-9" : "fx-search-pill w-full pr-9"}
+      />
+      {linkSearchQuery ? (
+        <button
+          type="button"
+          aria-label="清空搜索"
+          className="absolute right-2 top-1/2 inline-flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          onClick={() => setLinkSearchQuery("")}
+        >
+          <XCircle className="h-3.5 w-3.5" />
+        </button>
+      ) : null}
+    </div>
+  );
+
   return (
-    <div className="space-y-6" data-fx-std-page={compactLayout ? undefined : ""} data-fx-compact-page={compactLayout ? "" : undefined}>
+    <div className={isHive ? "hive-links" : "space-y-6"} data-fx-std-page={compactLayout ? undefined : ""} data-fx-compact-page={compactLayout ? "" : undefined}>
       {/* data-fx-std-page：标准布局下这一页整页按原来的标准画（compact.css 让出去）；精简下不带，按紧凑的方式画 */}
       {/*
         线路概览、节点池两页不摆页头的「n / m 可用」和状态点：那是隧道链路那一页的数，摆在这两页是把
         隧道的汇总原样再画一遍（2.3.506）；这两页自己有各自的数（三个数、每个池的 n/m）。
       */}
-      <WorkspaceHeader title="链路管理" description="管理隧道、端口转发和多节点线路" status={headerShowsTunnelStats ? (
-          <span className="text-meta tabular-nums text-muted-foreground">
-            <AnimatedStatValue
-              as="span"
-              value={headerStat.value}
-              loading={headerStat.loading}
-              cacheKey={headerStat.cacheKey}
-              fallbackValue={headerStat.fallback}
-            />
-          </span>
-      ) : undefined} chips={headerShowsTunnelStats ? <HeaderStatusChips items={headerChipItems} /> : undefined} actions={<>
-          <ViewModeToggle
-            value={activeViewMode}
-            onChange={handleActiveViewModeChange}
-            items={[
-              /* 精简下桌面只有表（和 3D 图）；卡片那档是标准布局的 */
-              ...(forceTable ? [] : [{ value: "card" as const, label: "卡片视图", icon: LayoutGrid }]),
-              { value: "table", label: "列表视图", icon: List },
-              ...(activeSection === "tunnels" || activeSection === "chains" ? [{ value: "globe" as const, label: "3D 地球视图", icon: Globe, onHover: prefetchReactGlobe }] : []),
-            ]}
-          />
+      {isHive ? (
+        <header className="hive-links-heading">
+          <div>
+            <h1>链路管理</h1>
+            <p>管理隧道、端口转发和多节点线路</p>
+          </div>
+          {createButton}
+        </header>
+      ) : (
+      <WorkspaceHeader title="链路管理" description="管理隧道、端口转发和多节点线路" status={headerShowsTunnelStats ? statusSummary : undefined} chips={headerShowsTunnelStats ? <HeaderStatusChips items={headerChipItems} /> : undefined} actions={<>
+          {viewModeControl}
           {mergeListControls ? createLinkAction : null}
       </>} />
+      )}
 
-      <Tabs value={activeSection} onValueChange={(value) => setActiveSection(value as TunnelSection)} className="space-y-4">
-        {/* fx-list-controls：精简布局（桌面）下分类条和搜索那一行并排，两行变一行（compact.css） */}
+      <Tabs value={activeSection} onValueChange={(value) => setActiveSection(value as TunnelSection)} className={isHive ? "hive-links-panel" : "space-y-4"}>
+        {isHive ? (
+          <div className="hive-links-controls">
+            <SlidingTabsList items={HIVE_SECTION_ITEMS} activeValue={activeSection === "lines" ? "routes" : activeSection} ariaLabel="链路管理" />
+            <div className="hive-links-toolbar">
+              {searchControl}
+              <Button asChild variant="outline" className="hive-link-control">
+                <Link href="/topology"><Network aria-hidden="true" />网络拓扑</Link>
+              </Button>
+              {normalizedLinkSearchQuery && headerShowsTunnelStats && (
+                <span className="hive-links-result-count" role="status">
+                  {linkSearchStats.filtered} / {linkSearchStats.total} {linkSearchStats.unit}
+                </span>
+              )}
+            </div>
+          </div>
+        ) : (
+        /* fx-list-controls：精简布局（桌面）下分类条和搜索那一行并排，两行变一行（compact.css） */
         <div className="fx-list-controls space-y-4">
         <div className="fx-tabs-row">
         <SlidingTabsList items={TUNNEL_SECTION_ITEMS} activeValue={activeSection === "lines" ? "routes" : activeSection} ariaLabel="链路管理" minItemWidthRem={compactLayout ? 5 : 7.75} />
@@ -3510,25 +3612,7 @@ function TunnelsContent() {
       {/* 搜索栏一行，和主机管理一样：小搜索框在左、「新建链路」在最右；条数只在搜索时出现。 */}
       {(!collapsePhoneSearch || phoneSearchOpen || linkSearchQuery.length > 0) ? (
       <div className="flex min-w-0 items-center gap-2">
-        <div className="relative min-w-0 flex-1 sm:max-w-[340px]">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={linkSearchQuery}
-            onChange={(event) => setLinkSearchQuery(event.target.value)}
-            aria-label="搜索链路" placeholder="搜索链路、主机或 IP"
-            className="fx-search-pill w-full pr-9"
-          />
-          {linkSearchQuery ? (
-            <button
-              type="button"
-              aria-label="清空搜索"
-              className="absolute right-2 top-1/2 inline-flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              onClick={() => setLinkSearchQuery("")}
-            >
-              <XCircle className="h-3.5 w-3.5" />
-            </button>
-          ) : null}
-        </div>
+        {searchControl}
         {linkSearchQuery ? (
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
             {linkSearchStats.filtered} / {linkSearchStats.total} {linkSearchStats.unit}
@@ -3539,11 +3623,12 @@ function TunnelsContent() {
       </div>
       ) : null}
         </div>
+        )}
 
         {/* 「隧道链路」和「叠加」是同一份列表按 kind 分开列，共用这一块。 */}
         <TabsContent value={activeSection === "aggregates" ? "aggregates" : "tunnels"} className="space-y-4">
           {/* 精简布局：上面分类条选中的那一格已经写着名字，这行小标题不再重复 */}
-          <div className="min-w-0" data-fx-compact-hide="">
+          <div className={isHive ? "sr-only" : "min-w-0"} data-fx-compact-hide="">
             <h2 className="text-lg font-semibold tracking-tight sm:text-xl">{activeSection === "aggregates" ? "叠加" : "隧道链路"}</h2>
           </div>
           <SectionTransition transitionKey={activeSectionTransitionKey}>
@@ -3566,7 +3651,17 @@ function TunnelsContent() {
         <DataSectionLoading label="正在加载隧道数据" />
       ) : tunnels && tunnelItems.length > 0 ? (
         <>
-        {dsLinkRows ? (
+        {isHive && tunnelListViewMode === "table" ? (
+          <SortableReorderContext sortable={tunnelSortable} ids={pagedTunnels.map((tunnel) => Number(tunnel.id))} strategy="vertical" restrictToList>
+            <div className="hive-link-rows">
+              {pagedTunnels.map((tunnel) => (
+                <SortableItem key={tunnel.id} id={Number(tunnel.id)} disabled={tunnelSortable.disabled}>
+                  {(sortable) => renderHiveTunnelRow(tunnel, sortable)}
+                </SortableItem>
+              ))}
+            </div>
+          </SortableReorderContext>
+        ) : dsLinkRows ? (
           <SortableReorderContext sortable={tunnelSortable} ids={pagedTunnels.map((tunnel) => Number(tunnel.id))} strategy="vertical" restrictToList>
           <div className="fx-ds-link-list">
             <div className="fx-ds-link-head" aria-hidden="true">
@@ -3741,6 +3836,7 @@ function TunnelsContent() {
             <ForwardGroupsContent
               mode="port"
               embedded
+              hiveRows={isHive}
               viewMode={groupViewMode}
               onViewModeChange={(nextViewMode) => handleChainViewModeChange(nextViewMode)}
               hideHeaderActions
@@ -3784,6 +3880,7 @@ function TunnelsContent() {
             <ForwardGroupsContent
               mode="chain"
               embedded
+              hiveRows={isHive}
               viewMode={chainViewMode}
               onViewModeChange={handleChainViewModeChange}
               hideHeaderActions
@@ -3800,6 +3897,7 @@ function TunnelsContent() {
             <ForwardGroupsContent
               mode="failover"
               embedded
+              hiveRows={isHive}
               editRequest={groupEditRequest}
               onEditRequestConsumed={() => setGroupEditRequest(null)}
               viewMode={groupViewMode}
@@ -3817,6 +3915,7 @@ function TunnelsContent() {
             <ForwardGroupsContent
               mode="entry"
               embedded
+              hiveRows={isHive}
               editRequest={groupEditRequest}
               onEditRequestConsumed={() => setGroupEditRequest(null)}
               viewMode={groupViewMode}
@@ -3854,6 +3953,7 @@ function TunnelsContent() {
             <ForwardGroupsContent
               mode="exit"
               embedded
+              hiveRows={isHive}
               editRequest={groupEditRequest}
               onEditRequestConsumed={() => setGroupEditRequest(null)}
               viewMode={groupViewMode}
@@ -3866,6 +3966,23 @@ function TunnelsContent() {
             />
           </SectionTransition>
         </TabsContent>
+        {isHive && <div className="hive-link-panel-footer">
+              {(headerShowsTunnelStats || wizardAction) && (
+                <>
+                  <Button variant="ghost" size="sm" className="hive-link-panel-tools" aria-label="链路视图和工具" title="链路视图和工具" onClick={() => setHiveToolsOpen(true)}>
+                    <SlidersHorizontal aria-hidden="true" />链路视图和工具
+                  </Button>
+                  <Dialog open={hiveToolsOpen} onOpenChange={setHiveToolsOpen}>
+                  <DialogContent className="flex flex-col items-start gap-3 sm:max-w-sm">
+                    <DialogTitle>链路视图和工具</DialogTitle>
+                    <DialogDescription className="sr-only">切换链路展示方式，查看可用数量或打开新建向导。</DialogDescription>
+                    {headerShowsTunnelStats && <>{statusSummary}{viewModeControl}</>}
+                    {wizardAction}
+                  </DialogContent>
+                  </Dialog>
+                </>
+              )}
+        </div>}
       </Tabs>
 
       {testTunnel && (

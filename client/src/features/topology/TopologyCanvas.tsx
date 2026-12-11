@@ -106,6 +106,7 @@ export type TopologyCanvasProps = {
   nodeCaption?: (node: TopologyNode) => string;
   /** 紧凑：字小一号、边距收窄，配窄格子用（手机上的「我的线路」）。 */
   compact?: boolean;
+  presentation?: "hive";
   /** 自动适应时，整张放下后不小于这个倍数就整张放下，否则按这个倍数放、上下拖着看。 */
   minReadableScale?: number;
   /** 顶上留给列标题的高度：适应窗口时图从这下面开始放，免得列标题压在第一行节点上。 */
@@ -168,12 +169,18 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
   onMoveNode,
   nodeCaption = topologyRoleText,
   compact = false,
+  presentation,
   minReadableScale = 0.6,
   topInset = 0,
   touchAction = "none",
 }, ref) {
   const markerPrefix = useId();
-  const nodeText = compact ? NODE_TEXT.compact : NODE_TEXT.normal;
+  const hive = presentation === "hive";
+  const hiveMobile = hive && compact;
+  const nodeText = hiveMobile
+    ? { ...NODE_TEXT.compact, label:8, caption:8, x:4, labelY:14, captionY:26, dotY:17, dotR:2, labelPad:11, dotRoom:5, captionPad:8, badgeFont:7, badgeChar:4.4, badgePad:6 }
+    : hive ? { ...NODE_TEXT.normal, label:10, caption:9, labelY:18, captionY:32, dotY:25, dotR:2.5, badgeFont:9 }
+    : compact ? NODE_TEXT.compact : NODE_TEXT.normal;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [transform, setTransform] = useState<Transform>({ k: 1, x: 0, y: 0 });
@@ -206,9 +213,9 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
   const fit = useCallback((mode: "all" | "readable" = "all") => {
     if (size.width <= 0 || size.height <= 0 || layout.width <= 0) return;
     const usableHeight = Math.max(1, size.height - topInset);
-    const widthFit = (size.width - 16) / layout.width;
+    const widthFit = (size.width - (hive ? 0 : 16)) / layout.width;
     const heightFit = (usableHeight - 16) / layout.height;
-    const all = clamp(Math.min(widthFit, heightFit), 0.15, 1.25);
+    const all = clamp(Math.min(widthFit, heightFit), 0.15, hive ? 1 : 1.25);
     if (mode === "all" || all >= minReadableScale) {
       setTransform({ k: all, x: (size.width - layout.width * all) / 2, y: topInset + (usableHeight - layout.height * all) / 2 });
       return;
@@ -223,7 +230,7 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
     const centerY = (top + bottom) / 2;
     const x = layout.width * k <= size.width ? (size.width - layout.width * k) / 2 : 8 - left * k;
     setTransform({ k, x, y: topInset + usableHeight / 2 - centerY * k });
-  }, [size.width, size.height, layout, nodes, minReadableScale, topInset]);
+  }, [size.width, size.height, layout, nodes, minReadableScale, topInset, hive]);
 
   const zoomAt = useCallback((factor: number, cx: number, cy: number) => {
     setTransform((current) => {
@@ -376,7 +383,7 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
           const y1 = source.y + source.height / 2 + offset;
           const x2 = target.x;
           const y2 = target.y + target.height / 2 + offset;
-          const bend = Math.max(36, (x2 - x1) * 0.45);
+          const bend = hive ? (x2 - x1) * 0.5 : Math.max(36, (x2 - x1) * 0.45);
           const centerX = (x1 + x2) / 2;
           result.push({
             edge,
@@ -401,7 +408,7 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
       });
     }
     return result;
-  }, [edges, layout, lineStyle]);
+  }, [edges, layout, lineStyle, hive]);
 
   const markerColors = useMemo(() => Array.from(new Set(edges.map(topologyEdgeColor))).sort(), [edges]);
   const markerId = (color: string) => `${markerPrefix}-topo-arrow-${markerColors.indexOf(color)}`;
@@ -410,9 +417,9 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
   const hoverEdge = hover?.kind === "edge" ? edges.find((edge) => edge.id === hover.id) : undefined;
   const trace = useMemo(() => {
     if (!monitor || highlight) return null;
-    const id = hover?.id ?? selectedId;
+    const id = hover?.id ?? (hive ? null : selectedId);
     return id ? topologyTrace(edges, nodeById.get(id), edges.find((edge) => edge.id === id)) : null;
-  }, [monitor, highlight, hover?.id, selectedId, edges, nodeById]);
+  }, [monitor, highlight, hover?.id, selectedId, edges, nodeById, hive]);
   const emphasized = highlight || trace;
   const dimmed = (id: string, type: "node" | "edge") => !!emphasized && !(type === "node" ? emphasized.nodeIds.has(id) : emphasized.edgeIds.has(id));
 
@@ -452,7 +459,7 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
             const standby = edge.activePath === false;
             const flowing = edgeFlowing(edge);
             const metric = topologyEdgeBadge(edge);
-            const badge = transform.k >= 0.55 && !standby && (!monitor || !faded)
+            const badge = !hive && transform.k >= 0.55 && !standby && (!monitor || !faded)
               ? monitor && edge.latencyMs != null && flowing ? `${metric} · ${formatEdgeRate(edge.rateBps!)}` : metric
               : null;
             const badgeWidth = badge ? badge.length * nodeText.badgeChar + nodeText.badgePad : 0;
@@ -482,11 +489,11 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
                 <path
                   d={d}
                   fill="none"
-                  stroke={monitor && edge.status === "running" && !selected ? "var(--topology-line)" : color}
-                  strokeWidth={(standby ? 1.2 : monitor ? Math.min(3.5, topologyEdgeWidth(edge.ruleIds.length) * 0.62) : topologyEdgeWidth(edge.ruleIds.length)) + (selected ? 1.5 : 0)}
+                  stroke={hive ? (selected ? "var(--fx-accent)" : standby || edge.status === "degraded" ? "var(--fx-warn)" : edge.status === "running" ? "var(--fx-healthy)" : color) : monitor && edge.status === "running" && !selected ? "var(--topology-line)" : color}
+                  strokeWidth={hive ? (selected ? 1.7 : 1.2) : (standby ? 1.2 : monitor ? Math.min(3.5, topologyEdgeWidth(edge.ruleIds.length) * 0.62) : topologyEdgeWidth(edge.ruleIds.length)) + (selected ? 1.5 : 0)}
                   strokeDasharray={edgeDash(edge)}
                   strokeLinecap="round"
-                  markerEnd={`url(#${markerId(color)})`}
+                  markerEnd={hive ? undefined : `url(#${markerId(color)})`}
                   pointerEvents="none"
                 />
                 {flowing ? (
@@ -509,8 +516,8 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
             const selected = selectedId === node.id;
             const flag = node.country ? countryFlagLabel(node.country) : "";
             const NodeIcon = node.kind === "group" ? Network : node.kind === "target" ? Globe2 : node.kind === "inbound" ? RadioTower : node.kind === "external" ? Waypoints : Server;
-            const textX = monitor ? 43 : nodeText.x;
-            const statusColor = node.online === null ? null : node.online ? "var(--fx-healthy)" : "var(--fx-down)";
+            const textX = monitor ? hiveMobile ? nodeText.x : hive ? 37 : 43 : nodeText.x;
+            const statusColor = node.online === null ? null : node.online ? "var(--fx-healthy)" : hive && node.kind === "target" ? "var(--fx-warn)" : "var(--fx-down)";
             return (
               <g
                 key={node.id}
@@ -544,32 +551,43 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
                 <rect
                   width={box.width}
                   height={box.height}
-                  rx={monitor ? 9 : node.kind === "target" ? 24 : 10}
+                  rx={hiveMobile ? 7 : monitor ? 9 : node.kind === "target" ? 24 : 10}
                   className={monitor ? "topology-monitor-node" : undefined}
                   fill="var(--color-card)"
-                  stroke={selected ? "var(--color-primary)" : tone}
+                  stroke={selected ? "var(--color-primary)" : hive ? "var(--fx-stroke-weak)" : tone}
                   strokeWidth={selected ? 2.4 : 1.2}
                   strokeDasharray={node.masked ? "4 3" : undefined}
                 />
-                {monitor ? (
+                {monitor && !hiveMobile ? (
                   <g aria-hidden="true">
-                    <rect x={10} y={(box.height - 25) / 2} width={25} height={25} rx={6} fill={tone} fillOpacity={0.13} stroke={tone} strokeOpacity={0.36} />
-                    <NodeIcon x={15} y={(box.height - 15) / 2} size={15} color={tone} />
+                    <rect x={10} y={(box.height - 25) / 2} width={25} height={25} rx={6} fill={hive ? "var(--fx-accent)" : tone} fillOpacity={0.13} stroke={hive ? "none" : tone} strokeOpacity={0.36} />
+                    <NodeIcon x={15} y={(box.height - 15) / 2} size={15} color={hive ? "var(--fx-accent)" : tone} />
                   </g>
-                ) : <rect x={0} y={0} width={5} height={box.height} rx={2.5} fill={tone} opacity={node.kind === "target" ? 0 : 1} />}
-                {statusColor ? <circle cx={box.width - nodeText.x + 3} cy={nodeText.dotY} r={nodeText.dotR} fill={statusColor} /> : null}
-                <text x={textX} y={nodeText.labelY + (monitor ? 3 : 0)} fontSize={nodeText.label} fontWeight={600} className="fill-foreground">
+                ) : !monitor ? <rect x={0} y={0} width={5} height={box.height} rx={2.5} fill={tone} opacity={node.kind === "target" ? 0 : 1} /> : null}
+                {statusColor ? <circle cx={box.width - (hiveMobile ? 6 : nodeText.x - 3)} cy={nodeText.dotY} r={nodeText.dotR} fill={statusColor} /> : null}
+                <text x={textX} y={nodeText.labelY + (monitor && !hive ? 3 : 0)} fontSize={nodeText.label} fontWeight={600} className="fill-foreground">
                   {flag && flag.length <= 4 ? `${flag} ` : ""}{fitNodeText(node.label, box.width - nodeText.labelPad - (textX - nodeText.x) + (statusColor ? 0 : nodeText.dotRoom) - (flag && flag.length <= 4 ? nodeText.flag : 0), nodeText.label)}
                 </text>
-                <text x={textX} y={nodeText.captionY + (monitor ? 2 : 0)} fontSize={nodeText.caption} className="fill-muted-foreground">
+                <text x={textX} y={nodeText.captionY + (monitor && !hive ? 2 : 0)} fontSize={nodeText.caption} className="fill-muted-foreground">
                   {fitNodeText(nodeCaption(node), box.width - nodeText.captionPad - (textX - nodeText.x), nodeText.caption)}
                 </text>
               </g>
             );
           })}
+          {hive && transform.k >= 0.55 ? edgeGeometry.map(({ edge, mid }) => {
+            if (dimmed(edge.id, "edge")) return null;
+            const text = edge.activePath === false ? "待处理" : topologyEdgeBadge(edge);
+            if (!text) return null;
+            const width = Array.from(text).length * nodeText.badgeChar + nodeText.badgePad;
+            const height = hiveMobile ? 12 : 18;
+            return <g key={edge.id} transform={`translate(${mid.x - width / 2} ${mid.y - height / 2})`} pointerEvents="none">
+              <rect width={width} height={height} rx={4} fill="var(--color-card)" stroke="var(--fx-stroke-weak)" strokeOpacity={0.65} />
+              <text x={width / 2} y={hiveMobile ? 8.5 : 12.5} textAnchor="middle" fontSize={nodeText.badgeFont} fontWeight={600} className="hive-edge-badge">{text}</text>
+            </g>;
+          }) : null}
         </g>
         {/* 列标题钉在画布顶上（跟着横向平移和缩放，不跟着上下拖走）；留了顶边就垫一层底色，图往上拖时节点从标题下面过，不叠字 */}
-        {topInset > 0 ? <rect x={0} y={0} width={size.width} height={topInset} fill={monitor ? "var(--topology-bg)" : "var(--color-card)"} opacity={0.92} pointerEvents="none" /> : null}
+        {topInset > 0 && (!hive || nodes.length > 12) ? <rect x={0} y={0} width={size.width} height={topInset} fill={monitor ? "var(--topology-bg)" : "var(--color-card)"} opacity={0.92} pointerEvents="none" /> : null}
         {columnLabels.map((label, index) => {
           const column = layout.layers[index] || [];
           const first = column.length > 0 ? layout.nodes.get(column[0]) : undefined;
@@ -577,7 +595,7 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
           const x = transform.x + (first.x + layout.nodeWidth / 2) * transform.k;
           if (x < -40 || x > size.width + 40) return null;
           return (
-            <text key={`column-${index}`} x={x} y={monitor ? 19 : 16} textAnchor="middle" className="fill-muted-foreground" fontSize={11} fontWeight={600} pointerEvents="none">
+            <text key={`column-${index}`} x={x} y={monitor ? 19 : 16} textAnchor="middle" className="fill-muted-foreground" fontSize={hive ? 10 : 11} fontWeight={hive ? 500 : 600} pointerEvents="none">
               {label}
             </text>
           );

@@ -32,10 +32,11 @@ export type UseRuleGridRenderingResult = {
 export function useRuleGridRendering(ctx: UseRuleGridRenderingContext): UseRuleGridRenderingResult {
   const { uiTheme, effectiveRuleCardSize, effectiveViewMode, displayMode, ruleCategory, ruleGroupCollapsed, toggleRuleGroupCollapsed } = ctx;
   const denseRuleRows = uiTheme === "deepspace";
-  const groupedRuleCardGridClass = denseRuleRows ? "fx-ds-rule-list" : effectiveRuleCardSize === "compact"
+  const hive = uiTheme === "nex-hive";
+  const groupedRuleCardGridClass = hive ? "grid" : denseRuleRows ? "fx-ds-rule-list" : effectiveRuleCardSize === "compact"
     ? "standard-card-grid-compact rule-card-grid-static rule-card-grid-static-compact gap-3"
     : "standard-card-grid rule-card-grid-static rule-card-grid-static-standard gap-4";
-  const sortableRuleCardGridClass = denseRuleRows ? "fx-ds-rule-list" : effectiveRuleCardSize === "compact"
+  const sortableRuleCardGridClass = hive ? "grid" : denseRuleRows ? "fx-ds-rule-list" : effectiveRuleCardSize === "compact"
     ? "standard-card-grid-compact gap-3"
     : "standard-card-grid gap-4";
   /*
@@ -45,11 +46,11 @@ export function useRuleGridRendering(ctx: UseRuleGridRenderingContext): UseRuleG
     这里把组间距放到 gap-0（由卡片自己的上下内边距 14px 撑开，等于组间 28px），
     组内间距在 CSS 里收到 5px。
   */
-  const groupedRuleMobileGridClass = denseRuleRows ? "fx-ds-rule-list" : effectiveRuleCardSize === "compact"
+  const groupedRuleMobileGridClass = hive ? "grid" : denseRuleRows ? "fx-ds-rule-list" : effectiveRuleCardSize === "compact"
     ? "grid rule-card-grid-static rule-card-grid-static-compact gap-0"
     : "grid rule-card-grid-static rule-card-grid-static-standard gap-3";
   const groupedRuleMobileSectionsClass = denseRuleRows ? "grid gap-4" : groupedRuleMobileGridClass;
-  const sortableRuleMobileGridClass = denseRuleRows ? "fx-ds-rule-list" : effectiveRuleCardSize === "compact"
+  const sortableRuleMobileGridClass = hive ? "grid" : denseRuleRows ? "fx-ds-rule-list" : effectiveRuleCardSize === "compact"
     ? "grid gap-0"
     : "grid gap-3";
   const ruleContentModeKey = effectiveViewMode === "card" ? "card" : displayMode;

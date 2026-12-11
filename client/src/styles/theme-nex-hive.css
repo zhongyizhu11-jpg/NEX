@@ -1,59 +1,67 @@
+@font-face {
+  font-family: "Hive Inter";
+  src: url("/fonts/inter-latin-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
 /* Hive uses NEX's tokens and live components. This pattern is drawn for NEX. */
 html[data-ui-theme="nex-hive"] {
-  --fx-l0-page: #f4efe6;
-  --fx-l1-surface: #fbf7ef;
+  --fx-l0-page: #f6f0e7 !important;
+  --fx-l1-surface: #fffaf2;
   --fx-raised: #fff9ef;
   --fx-l2-group: #f2e8da;
   --fx-l3-control: #fcf7ee;
-  --fx-l3-control-fill: #f1e6d5;
-  --fx-sidebar: #f7f1e8;
+  --fx-l3-control-fill: #f4e6d5 !important;
+  --fx-sidebar: #f9f4ec;
   --fx-hover: #f0e4d3;
   --fx-pressed: #ebd9bf;
-  --fx-stroke-weak: #e5d3bb;
+  --fx-stroke-weak: #e8d8c4;
   --fx-stroke-base: #d8bc96;
   --fx-stroke-strong: #a9835a;
   --fx-control-stroke: var(--fx-stroke-base);
   --fx-card-fill: var(--fx-l1-surface);
   --fx-card-stroke: var(--fx-stroke-weak);
-  --fx-text: #2a2117;
+  --fx-text: #2b231a;
   --fx-text-secondary: #553f29;
-  --fx-text-muted: #725b43;
+  --fx-text-muted: #6f5b47;
   --fx-text-inverse: #fff9ef;
-  --fx-accent: #864b15;
-  --fx-accent-strong: #6e3b0f;
-  --fx-accent-soft: #f1dfc8;
-  --fx-accent-fill: #864b15;
-  --fx-accent-fill-foreground: #fff9ef;
-  --fx-on-accent: #fff9ef;
-  --fx-primary-fill: var(--fx-accent-fill);
-  --fx-primary-fill-hover: #6e3b0f;
-  --fx-primary-text: var(--fx-accent-fill-foreground);
-  --fx-primary-gradient: linear-gradient(var(--fx-primary-fill), var(--fx-primary-fill));
-  --fx-primary-gradient-hover: linear-gradient(var(--fx-primary-fill-hover), var(--fx-primary-fill-hover));
-  --fx-primary-stroke: var(--fx-primary-fill);
-  --fx-primary-shadow: none;
-  --fx-mesh-1: transparent;
+  --fx-accent: #885116 !important;
+  --fx-accent-strong: #6e3b0f !important;
+  --fx-accent-soft: #f6e7d3 !important;
+  --fx-accent-fill: #895119 !important;
+  --fx-accent-fill-foreground: #fff9ef !important;
+  --fx-on-accent: #fff9ef !important;
+  --fx-primary-fill: var(--fx-accent-fill) !important;
+  --fx-primary-fill-hover: #6e3b0f !important;
+  --fx-primary-text: var(--fx-accent-fill-foreground) !important;
+  --fx-primary-gradient: linear-gradient(var(--fx-primary-fill), var(--fx-primary-fill)) !important;
+  --fx-primary-gradient-hover: linear-gradient(var(--fx-primary-fill-hover), var(--fx-primary-fill-hover)) !important;
+  --fx-primary-stroke: var(--fx-primary-fill) !important;
+  --fx-primary-shadow: none !important;
+  --fx-mesh-1: transparent !important;
   --fx-mesh-2: transparent;
   --fx-mesh-3: transparent;
-  --fx-elevation-card: 0 8px 24px -20px #6649254d;
+  --fx-elevation-card: 0 10px 27px #81551b0b;
   --fx-elevation-popover: 0 10px 28px -12px #4d321c50;
   --fx-elevation-modal: 0 18px 54px -18px #4d321c65;
   --fx-glass: #f7f1e8f2;
-  --fx-glass-strong: #fbf7eff5;
+  --fx-glass-strong: #fffaf2f0;
+  --hive-panel-radius: 17px;
+  --hive-heading-tracking: -.022em;
   --fx-radius-control: 10px;
   --fx-radius-card: 14px;
   --fx-radius-surface: 14px;
   --fx-radius-modal: 18px;
-  --fx-sidebar-width: 13.25rem;
+  --fx-sidebar-width: 210px;
   --fx-healthy: #20764c;
-  --fx-healthy-text: #1e6443;
-  --fx-healthy-soft: #e1eee5;
+  --fx-healthy-text: #286241;
+  --fx-healthy-soft: #e1eddd;
   --fx-warn: #95510d;
-  --fx-warn-text: #844610;
-  --fx-warn-soft: #f4e4c9;
+  --fx-warn-text: #8c541d;
+  --fx-warn-soft: #f5e7cc;
   --fx-down: #ae4137;
-  --fx-down-text: #a2332d;
-  --fx-down-soft: #f5dfd9;
+  --fx-down-text: #a04436;
+  --fx-down-soft: #f5e1db;
   --fx-flow-in: #20764c;
   --fx-flow-out: #9b5513;
   --fx-chart-1: var(--fx-flow-out);
@@ -61,47 +69,47 @@ html[data-ui-theme="nex-hive"] {
   --hive-hero-start: #f7e6cd;
   --hive-hero-end: #ecd3b2;
   --hive-honey-opacity: .32;
-  --hive-honeycomb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='31.176' viewBox='0 0 36 20.784'%3E%3Cpath d='M0 10.392 6 0H18L24 10.392 18 20.784H6ZM24 10.392H36' fill='none' stroke='%23af813f' stroke-width='.7'/%3E%3C/svg%3E");
+  --hive-honeycomb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='41.57' height='72' viewBox='0 0 41.57 72'%3E%3Cpath d='M0 12l20.785-12 20.785 12v24L20.785 48 0 36ZM20.785 48v24' fill='none' stroke='%23af813f' stroke-width='.75'/%3E%3C/svg%3E");
 }
 
 html.dark[data-ui-theme="nex-hive"] {
-  --fx-l0-page: #171411;
-  --fx-l1-surface: #221d17;
+  --fx-l0-page: #151310 !important;
+  --fx-l1-surface: #211d18;
   --fx-raised: #282118;
   --fx-l2-group: #2a231a;
   --fx-l3-control: #282118;
-  --fx-l3-control-fill: #2b2319;
-  --fx-sidebar: #1d1813;
+  --fx-l3-control-fill: #29231a !important;
+  --fx-sidebar: #1b1814;
   --fx-hover: #30261b;
   --fx-pressed: #3a2c1c;
-  --fx-stroke-weak: #453728;
+  --fx-stroke-weak: #3b3025;
   --fx-stroke-base: #58432d;
   --fx-stroke-strong: #92714d;
-  --fx-text: #f8eee1;
+  --fx-text: #faf1e4;
   --fx-text-secondary: #e1cbb1;
-  --fx-text-muted: #bda78c;
+  --fx-text-muted: #c0af99;
   --fx-text-inverse: #21160c;
-  --fx-accent: #f5ba70;
-  --fx-accent-strong: #ffcb8a;
-  --fx-accent-soft: #38291a;
-  --fx-accent-fill: #f5ba70;
-  --fx-accent-fill-foreground: #21160c;
-  --fx-on-accent: #21160c;
-  --fx-primary-fill-hover: #ffcb88;
-  --fx-elevation-card: 0 10px 30px -20px #0009;
+  --fx-accent: #f8bd72 !important;
+  --fx-accent-strong: #ffcb8a !important;
+  --fx-accent-soft: #392b1c !important;
+  --fx-accent-fill: #f6ba70 !important;
+  --fx-accent-fill-foreground: #21160c !important;
+  --fx-on-accent: #21160c !important;
+  --fx-primary-fill-hover: #ffcb88 !important;
+  --fx-elevation-card: 0 10px 27px #0d080621;
   --fx-elevation-popover: 0 10px 28px -9px #0009;
   --fx-elevation-modal: 0 20px 54px -12px #000b;
   --fx-glass: #1d1813f5;
-  --fx-glass-strong: #221d17f5;
+  --fx-glass-strong: #211d18f0;
   --fx-healthy: #9ed9b8;
-  --fx-healthy-text: #a8e4c3;
-  --fx-healthy-soft: #273b2c;
+  --fx-healthy-text: #9dddb0;
+  --fx-healthy-soft: #26372a;
   --fx-warn: #f2bc7b;
-  --fx-warn-text: #ffd19c;
-  --fx-warn-soft: #452f1a;
+  --fx-warn-text: #f4be79;
+  --fx-warn-soft: #3b2b1b;
   --fx-down: #ed9b8d;
-  --fx-down-text: #ffb2a5;
-  --fx-down-soft: #442923;
+  --fx-down-text: #f5a295;
+  --fx-down-soft: #402722;
   --fx-flow-in: #9ed9b8;
   --fx-flow-out: #f5ba70;
   --hive-hero-start: #2d2216;
@@ -151,8 +159,8 @@ html[data-ui-theme="nex-hive"] .workspace-sidebar [data-active="true"] .sidebar-
 
 @media (min-width: 768px) {
   html[data-ui-theme="nex-hive"] .workspace-sidebar { top: 0; }
-  html[data-ui-theme="nex-hive"] .hive-appbar { --fx-header-height: 60px; }
-  html[data-ui-theme="nex-hive"] .hive-appbar .workspace-appbar-inner { padding-inline: 24px; }
+  html[data-ui-theme="nex-hive"] .hive-appbar { --fx-header-height: 65px; }
+  html[data-ui-theme="nex-hive"] .hive-appbar .workspace-appbar-inner { padding-inline: 28px; }
   html[data-ui-theme="nex-hive"] .hive-sidebar-header {
     display: flex;
     flex-direction: row;
@@ -406,3 +414,216 @@ html[data-ui-theme="nex-hive"] :is(.topology-stage-tools, .topology-stage-zoom, 
   html[data-ui-theme="nex-hive"] .hive-overview .workspace-header-actions > button:first-child { display: none; }
   html[data-ui-theme="nex-hive"] .dialog-panel[data-rule-diagnosis] { border-radius: 20px 20px 0 0; }
 }
+
+/* Keep the preview palette while the site's individual color preferences stay saved. */
+html[data-ui-theme="nex-hive"] {
+  --primary: var(--fx-accent-fill) !important;
+  --color-primary: var(--primary) !important;
+  --primary-foreground: var(--fx-on-accent) !important;
+  --color-primary-foreground: var(--primary-foreground) !important;
+  --ring: var(--fx-accent) !important;
+  --color-ring: var(--ring) !important;
+  --sidebar-primary: var(--fx-accent-fill) !important;
+  --color-sidebar-primary: var(--sidebar-primary) !important;
+  --sidebar-primary-foreground: var(--fx-on-accent) !important;
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground) !important;
+  --sidebar-ring: var(--fx-accent) !important;
+  --color-sidebar-ring: var(--sidebar-ring) !important;
+}
+html[data-ui-theme="nex-hive"] .hive-brand-mark {
+  display: inline-grid; place-items: center; flex: none; width: 39px; height: 39px;
+  border-radius: 13px; background: #f6bb6d; color: #27190d; box-shadow: inset 0 1px #ffe2b77c;
+}
+html[data-ui-theme="nex-hive"] .hive-brand-mark svg { width: 21px; height: 21px; }
+html[data-ui-theme="nex-hive"] .hive-sidebar-title small { display: block; font-size: 10px; font-weight: 400; color: var(--fx-text-muted); }
+html[data-ui-theme="nex-hive"] .hive-account-initial {
+  display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%;
+  border: 1px solid var(--fx-stroke-weak); background: var(--fx-accent-soft);
+  color: var(--fx-accent); font-size: 13px; font-weight: 700;
+}
+html[data-ui-theme="nex-hive"] .hive-more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+html[data-ui-theme="nex-hive"] .hive-more-tile {
+  display: flex; align-items: center; gap: 10px; min-height: 64px; min-width: 0; padding: 12px 14px;
+  border: 1px solid var(--fx-stroke-weak); border-radius: 17px; text-align: start;
+  color: var(--fx-text); background: var(--fx-l1-surface); box-shadow: var(--fx-elevation-card);
+  font-size: 13px;
+}
+html[data-ui-theme="nex-hive"] .hive-more-tile:hover { background: var(--fx-hover); }
+html[data-ui-theme="nex-hive"] .hive-more-tile > span { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 10px; color: var(--fx-accent); background: var(--fx-l2-group); }
+html[data-ui-theme="nex-hive"] .hive-more-tile svg { width: 17px; height: 17px; }
+html[data-ui-theme="nex-hive"] .hive-more-tile small { margin-inline-start: auto; color: var(--fx-warn-text); }
+html[data-ui-theme="nex-hive"] .workspace-header-meta [data-fx-help] { display: revert; }
+@media (max-width: 767px) {
+  html[data-ui-theme="nex-hive"] .hive-appbar { --fx-header-height: 56px; }
+  html[data-ui-theme="nex-hive"] .hive-appbar .workspace-appbar-inner { padding-inline: 15px; }
+  html[data-ui-theme="nex-hive"] .hive-appbar .workspace-appbar-brand { padding: 0; }
+  html[data-ui-theme="nex-hive"] .hive-appbar .workspace-appbar-title { font-size: 17px; font-weight: 780; letter-spacing: .07em; }
+  html[data-ui-theme="nex-hive"] .hive-appbar .hive-brand-mark { width: 30px; height: 30px; border-radius: 10px; }
+  html[data-ui-theme="nex-hive"] .hive-appbar .hive-brand-mark svg { width: 17px; height: 17px; }
+  html[data-ui-theme="nex-hive"] .hive-appbar :is(.workspace-appbar-icon, .workspace-appbar-search, .workspace-appbar-account) { width: 32px; height: 32px; min-height: 32px; padding: 0; justify-content: center; }
+  html[data-ui-theme="nex-hive"] .hive-appbar :is(.workspace-appbar-kbd, .workspace-appbar-search-label) { display: none; }
+  html[data-ui-theme="nex-hive"] .workspace-header[data-level="1"] .workspace-header-title { font-size: 30px; line-height: 1.25; }
+  html[data-ui-theme="nex-hive"] .workspace-header-meta { margin-top: 4px; font-size: 11px; }
+  html[data-ui-theme="nex-hive"] .workspace-header-actions > [data-slot="button"] { border-radius: 10px; min-height: 32px; }
+}
+
+html[data-ui-theme="nex-hive"] .topology-stage,
+html[data-ui-theme="nex-hive"] .hive-topology-inline {
+  background: var(--fx-l1-surface);
+  border: 1px solid var(--fx-stroke-weak);
+  border-radius: 17px;
+  box-shadow: var(--fx-elevation-card);
+}
+html[data-ui-theme="nex-hive"] .hive-topology-inline { padding: 12px; min-width: 0; }
+html[data-ui-theme="nex-hive"] .hive-topology-band {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 9px 12px; border-bottom: 1px solid var(--fx-stroke-weak);
+  color: var(--fx-text-muted); font-size: 11px;
+}
+html[data-ui-theme="nex-hive"] .hive-topology-band .topology-stage-zoom { position: static; }
+
+html[data-ui-theme="nex-hive"] [data-topology-monitor] { gap:8px; }
+html[data-ui-theme="nex-hive"] .hive-topology-tabs { width:auto; height:auto; background:none; padding:0; gap:6px; }
+html[data-ui-theme="nex-hive"] .hive-topology-tabs > button,
+html[data-ui-theme="nex-hive"] .hive-topology-filter-toggle {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:4px 8px; min-height:29px;
+  background:var(--fx-l1-surface); border:1px solid var(--fx-stroke-weak); border-radius:10px; color:var(--fx-text); font-size:11px;
+}
+html[data-ui-theme="nex-hive"] .hive-topology-tabs > button[aria-selected="true"] { background:var(--fx-accent-soft); color:var(--fx-accent); border-color:var(--fx-stroke-base); }
+html[data-ui-theme="nex-hive"] .hive-topology-tabs svg, html[data-ui-theme="nex-hive"] .hive-topology-filters svg { width:14px; height:14px; }
+html[data-ui-theme="nex-hive"] .hive-topology-filter-toggle { cursor:pointer; margin-bottom:2px; }
+html[data-ui-theme="nex-hive"] .hive-topology-filters:not([hidden]) { display:grid; gap:8px; }
+html[data-ui-theme="nex-hive"] .hive-topology-primary { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+html[data-ui-theme="nex-hive"] .hive-topology-quick { display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
+html[data-ui-theme="nex-hive"] .hive-topology-quick > button { min-height:29px; height:auto; padding:4px 8px; font-size:11px; }
+html[data-ui-theme="nex-hive"] .hive-topology-statuses button { padding:3px 6px; min-height:24px; border-radius:99px; font-size:10px; }
+html[data-ui-theme="nex-hive"] .hive-topology-statuses button strong { font-size:10px; }
+
+/* Preview shell offsets; leave space after the last item for the fixed tab bar. */
+html[data-ui-theme="nex-hive"] .workspace-main { max-width:1500px; }
+html[data-ui-theme="nex-hive"] body {
+  --fx-sidebar-width:210px;
+  --fx-font:"Hive Inter", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+}
+html[data-ui-theme="nex-hive"] .workspace-layout { font-family:var(--fx-font); }
+@media (min-width:768px) {
+  html[data-ui-theme="nex-hive"] #workspace-content { padding:27px 28px 28px; }
+}
+@media (max-width:767px) {
+  html[data-ui-theme="nex-hive"] #workspace-content { padding:17px 14px calc(104px + env(safe-area-inset-bottom, 0px)); }
+  html[data-ui-theme="nex-hive"] .hive-more > .workspace-header { min-height:38px; margin-bottom:9px; }
+  html[data-ui-theme="nex-hive"] .hive-more > .workspace-header [data-slot="button"] { min-height:32px; padding:0 9px; gap:7px; font-size:11px; }
+  html[data-ui-theme="nex-hive"] .hive-more > .workspace-header svg { width:13px; height:13px; }
+}
+
+html[data-ui-theme="nex-hive"] .hive-topology-quick .hive-topology-chip {
+  --hive-chip-ink:var(--fx-healthy-text);
+  --hive-chip-fill:var(--fx-healthy-soft);
+  display:inline-flex; align-items:center; gap:5px; border:1px solid color-mix(in srgb,var(--hive-chip-ink) 18%,transparent);
+  color:var(--hive-chip-ink); background:var(--hive-chip-fill); border-radius:99px; font-variant-numeric:tabular-nums;
+}
+html[data-ui-theme="nex-hive"] .hive-topology-quick .hive-topology-chip[data-status="attention"] { --hive-chip-ink:var(--fx-warn-text); --hive-chip-fill:var(--fx-warn-soft); }
+html[data-ui-theme="nex-hive"] .hive-topology-quick .hive-topology-chip[aria-pressed="true"] { border-color:currentColor; }
+html[data-ui-theme="nex-hive"] .hive-topology-chip i { width:6px; height:6px; border-radius:50%; background:currentColor; }
+html[data-ui-theme="nex-hive"] .hive-topology-quick svg { width:13px; height:13px; }
+@media (min-width:1024px) {
+ html[data-ui-theme="nex-hive"] .hive-topology-with-detail { display:grid; grid-template-columns:minmax(0,1fr) 300px; align-items:start; gap:13px; }
+ html[data-ui-theme="nex-hive"] .hive-topology-inspector { min-height:160px; }
+}
+
+@media (min-width:768px) {
+ html[data-ui-theme="nex-hive"] .hive-sidebar-header { min-height:82px; padding-inline:22px 12px; }
+ html[data-ui-theme="nex-hive"] .hive-sidebar-title { font-size:22px; letter-spacing:.07em; }
+ html[data-ui-theme="nex-hive"] .hive-sidebar-brand { gap:12px; }
+ html[data-ui-theme="nex-hive"] .workspace-sidebar [data-sidebar="menu-button"] { min-height:40px; }
+ html[data-ui-theme="nex-hive"] .workspace-sidebar [data-sidebar="menu-button"][data-active="true"]::after { content:""; width:5px; height:5px; flex:none; margin-inline-start:auto; background:var(--fx-accent); border-radius:100%; }
+ html[data-ui-theme="nex-hive"] .workspace-sidebar:has(.hive-sidebar-logo-button) [data-sidebar="menu-button"]::after { display:none; }
+ html[data-ui-theme="nex-hive"] .hive-appbar .workspace-appbar-search { width:174px; }
+ html[data-ui-theme="nex-hive"] .hive-appbar .workspace-appbar-kbd { margin-inline-start:auto; }
+}
+
+html[data-ui-theme="nex-hive"] .workspace-layout { --fx-sidebar-width:210px; }
+html[data-ui-theme="nex-hive"] .hive-user-avatar { width:33px; height:33px; }
+@media (min-width:768px) and (max-width:1180px) {
+ html[data-ui-theme="nex-hive"] .workspace-layout { --fx-sidebar-width:170px; }
+}
+@media(max-width:767px) {
+ html[data-ui-theme="nex-hive"] #workspace-content { --forwardx-mobile-top-inset:17px; --forwardx-mobile-bottom-inset:104px; }
+ html[data-ui-theme="nex-hive"] [data-topology-monitor] { gap:6px; }
+ html[data-ui-theme="nex-hive"] [data-topology-monitor] .workspace-header { padding-bottom:1px; }
+ html[data-ui-theme="nex-hive"] :is(.hive-topology-tabs > button,.hive-topology-filter-toggle,.hive-topology-quick > button) { min-height:29px; height:29px; padding-block:0; }
+}
+
+html[data-ui-theme="nex-hive"] .hive-topology-control-area { display:flex; flex-direction:column; gap:1px; }
+html[data-ui-theme="nex-hive"] .hive-topology-band { padding-block:8px; }
+@media(min-width:1024px) {
+ html[data-ui-theme="nex-hive"] [data-topology-monitor] .workspace-header { min-height:69px; }
+ html[data-ui-theme="nex-hive"] .hive-topology-control-area { flex-direction:row; justify-content:space-between; align-items:center; min-height:36px; margin-block:11px 4px; gap:8px; }
+ html[data-ui-theme="nex-hive"] .hive-topology-primary, html[data-ui-theme="nex-hive"] .hive-topology-quick { flex:0 1 auto; }
+}
+
+html[data-ui-theme="nex-hive"] .workspace-header[data-level="1"] .workspace-header-title { font-weight:700; line-height:1.25; letter-spacing:var(--hive-heading-tracking); }
+html[data-ui-theme="nex-hive"] .workspace-header-meta { line-height:1.45; }
+html[data-ui-theme="nex-hive"] .hive-more-tile { padding-block:14px; line-height:normal; border-radius:var(--hive-panel-radius); }
+@media(max-width:767px) {
+ html[data-ui-theme="nex-hive"] .fx-tabbar { height:59px; padding:5px; gap:3px; border-radius:var(--hive-panel-radius); }
+ html[data-ui-theme="nex-hive"] .fx-tabbar-item { height:47px; gap:3px; border-radius:11px; }
+ html[data-ui-theme="nex-hive"] .fx-tabbar-item > svg { width:17px; height:17px; }
+ html[data-ui-theme="nex-hive"] .fx-tabbar-label { font-size:10px; }
+ html[data-ui-theme="nex-hive"] .fx-tabbar-item-active .fx-tabbar-label { font-weight:650; }
+}
+
+html[data-ui-theme="nex-hive"] { --hive-graph:#fbf1e2; --hive-grid-opacity:.22; --hive-edge-label:#714516; }
+html.dark[data-ui-theme="nex-hive"] { --hive-graph:#211a13; --hive-grid-opacity:.24; --hive-edge-label:#f5d5a7; }
+html[data-ui-theme="nex-hive"] [data-monitor-canvas] { background:var(--hive-graph); }
+html[data-ui-theme="nex-hive"] [data-monitor-canvas]::before { background:var(--hive-honeycomb); background-size:34.64px 60px; opacity:var(--hive-grid-opacity); mask-image:linear-gradient(90deg,transparent 3%,#000 94%); }
+html[data-ui-theme="nex-hive"] .hive-edge-badge { fill:var(--hive-edge-label); }
+html[data-ui-theme="nex-hive"] .hive-topology-inspector-title { font-size:16px; line-height:1.25; font-weight:700; }
+html[data-ui-theme="nex-hive"] .hive-topology-inspector-subtitle { margin-top:4px; font-size:11px; color:var(--fx-text-muted); }
+html[data-ui-theme="nex-hive"] .hive-topology-latency { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px; background:var(--fx-l3-control); border:1px solid var(--fx-stroke-weak); border-radius:12px; }
+html[data-ui-theme="nex-hive"] .hive-topology-latency > div { display:grid; gap:2px; color:var(--fx-text-muted); font-size:10px; }
+html[data-ui-theme="nex-hive"] .hive-topology-latency strong { font-size:25px; line-height:1.13; color:var(--fx-text); font-variant-numeric:tabular-nums; }
+html[data-ui-theme="nex-hive"] .hive-topology-latency .hive-topology-chip { display:flex; align-items:center; gap:5px; padding:4px 8px; border-radius:30px; font-size:10px; color:var(--fx-text-muted); background:var(--fx-l2-group); }
+html[data-ui-theme="nex-hive"] .hive-topology-latency .hive-topology-chip[data-status="running"] { color:var(--fx-healthy-text); background:var(--fx-healthy-soft); }
+html[data-ui-theme="nex-hive"] .hive-topology-latency .hive-topology-chip[data-status="degraded"] { color:var(--fx-warn-text); background:var(--fx-warn-soft); }
+html[data-ui-theme="nex-hive"] .hive-topology-latency .hive-topology-chip[data-status="failed"] { color:var(--fx-down-text); background:var(--fx-down-soft); }
+html[data-ui-theme="nex-hive"] .hive-topology-link-table { min-width:0; border:1px solid var(--fx-stroke-weak); border-radius:var(--hive-panel-radius); background:var(--fx-l1-surface); overflow:hidden; }
+html[data-ui-theme="nex-hive"] .hive-topology-link-table header { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 18px 4px; }
+html[data-ui-theme="nex-hive"] .hive-topology-link-table header h2 { font-size:17px; font-weight:650; line-height:1.25; }
+html[data-ui-theme="nex-hive"] .hive-topology-link-table table { width:100%; table-layout:fixed; text-align:start; font-size:11px; }
+html[data-ui-theme="nex-hive"] .hive-topology-link-table :is(th,td) { text-align:start; padding:8px 10px; border-bottom:1px solid var(--fx-stroke-weak); overflow-wrap:anywhere; }
+html[data-ui-theme="nex-hive"] .hive-topology-link-table th:first-child { width:45%; padding-inline-start:18px; }
+html[data-ui-theme="nex-hive"] .hive-topology-link-table thead th { color:var(--fx-text-muted); font-size:10px; font-weight:550; }
+html[data-ui-theme="nex-hive"] .hive-topology-link-table tbody :is(th,td) { height:42px; font-variant-numeric:tabular-nums; }
+html[data-ui-theme="nex-hive"] .hive-topology-link-table tbody th { font-weight:550; }
+html[data-ui-theme="nex-hive"] .hive-topology-link-table tbody button { text-align:start; }
+html[data-ui-theme="nex-hive"] .hive-topology-link-table tbody button:hover { color:var(--fx-accent); }
+html[data-ui-theme="nex-hive"] .hive-topology-link-table tr[data-selected] { background:var(--fx-accent-soft); }
+html[data-ui-theme="nex-hive"] .hive-topology-link-table tr:last-child td, html[data-ui-theme="nex-hive"] .hive-topology-link-table tbody tr:last-child th { border-bottom:0; }
+
+html[data-ui-theme="nex-hive"] .hive-topology-band .topology-stage-zoom { gap:5px; padding:0; border:0; background:none; }
+html[data-ui-theme="nex-hive"] .hive-topology-band :is(.topology-stage-button,.hive-topology-zoom-value) { height:36px; min-height:36px; border:1px solid var(--fx-stroke-weak); border-radius:10px; background:var(--fx-l1-surface); }
+html[data-ui-theme="nex-hive"] .hive-topology-band .topology-stage-button { width:36px; justify-content:center; padding:0; }
+html[data-ui-theme="nex-hive"] .hive-topology-zoom-value { padding-inline:8px; font-size:11px; font-variant-numeric:tabular-nums; }
+html[data-ui-theme="nex-hive"] .hive-topology-band :is(.topology-stage-button,.hive-topology-zoom-value):hover { background:var(--fx-hover); }
+@media(max-width:767px) {
+ html[data-ui-theme="nex-hive"] .hive-topology-band :is(.topology-stage-button,.hive-topology-zoom-value) { height:27px; min-height:27px; }
+ html[data-ui-theme="nex-hive"] .hive-topology-band .topology-stage-button { width:27px; }
+ html[data-ui-theme="nex-hive"] .hive-topology-band .topology-stage-button svg { width:13px; height:13px; }
+}
+html[data-ui-theme="nex-hive"] .hive-topology-band { min-height:60px; }
+@media(min-width:1024px) {
+ html[data-ui-theme="nex-hive"] .hive-topology-control-area { margin-bottom:0; }
+}
+@media(max-width:767px) {
+ html[data-ui-theme="nex-hive"] .hive-topology-work { margin-top:2px; }
+ html[data-ui-theme="nex-hive"] .hive-topology-band { min-height:54px; }
+}
+html[data-ui-theme="nex-hive"] .hive-topology-history-key { display:inline-flex; align-items:center; gap:4px; font-size:11px; color:var(--fx-text-muted); }
+html[data-ui-theme="nex-hive"] .hive-topology-history-key i { width:12px; height:2px; border-radius:4px; background:var(--fx-accent); }
+html[data-ui-theme="nex-hive"] .hive-topology-history-key select { color:inherit; background:var(--fx-l1-surface); font-size:inherit; }
+html[data-ui-theme="nex-hive"] .hive-topology-history-stats { display:flex; flex-wrap:wrap; gap:10px; color:var(--fx-text-muted); font-size:11px; }
+html[data-ui-theme="nex-hive"] .hive-topology-history-stats > div { display:flex; align-items:baseline; gap:5px; }
+html[data-ui-theme="nex-hive"] .hive-topology-history-stats dd { font-weight:650; font-variant-numeric:tabular-nums; }
+/* Let the browser keep its normal scrollbar without reserving a second gutter. */
+html[data-ui-theme="nex-hive"] { overflow-y:auto; scrollbar-gutter:auto; }

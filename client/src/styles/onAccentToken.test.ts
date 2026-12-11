@@ -26,8 +26,8 @@ test("每个主题的浅色、深色两段都定了 --fx-on-accent", () => {
   assert.ok(themes.length >= 7, `只找到 ${themes.length} 个主题文件`);
   for (const { name, file } of themes) {
     const css = fs.readFileSync(file, "utf8");
-    assert.match(block(css, `html[data-ui-theme="${name}"]`), /--fx-on-accent:\s*#[0-9a-f]{3,6};/i, `${name} 浅色段`);
-    assert.match(block(css, `html.dark[data-ui-theme="${name}"]`), /--fx-on-accent:\s*#[0-9a-f]{3,6};/i, `${name} 深色段`);
+    assert.match(block(css, `html[data-ui-theme="${name}"]`), /--fx-on-accent:\s*#[0-9a-f]{3,6}(?:\s*!important)?;/i, `${name} 浅色段`);
+    assert.match(block(css, `html.dark[data-ui-theme="${name}"]`), /--fx-on-accent:\s*#[0-9a-f]{3,6}(?:\s*!important)?;/i, `${name} 深色段`);
   }
 });
 

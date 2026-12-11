@@ -22,6 +22,8 @@ import type { UseRuleTrafficCellsResult } from "./useRuleTrafficCells";
 
 export type UseRuleTableColumnsContext = {
   compactLayout: boolean;
+  hive: boolean;
+  openRuleDiagnosis: (rule: RuleCardRule) => void;
   isRuleSupported: (rule: RuleCardRule) => boolean;
   getRuleProtocolKey: (rule: RuleCardRule) => ForwardProtocolKey | null;
   user: RulePageUser;
@@ -67,7 +69,7 @@ export type UseRuleTableColumnsResult = {
 };
 
 export function useRuleTableColumns(ctx: UseRuleTableColumnsContext): UseRuleTableColumnsResult {
-  const { compactLayout, isRuleSupported, getRuleProtocolKey, user, getRuleOwnerName, renderStatusDot, forwardGroupById, renderNotRunningReason, protocolUnsupportedLabel, renderAdminManagedBadge, personalGroupSortActive, toggleRuleSortByGroup, personalGroups, getRuleResourceName, renderRouteBadge, renderFailoverLineBadge, renderTableTransferEntry, renderTableTransferExit, totalTrafficByRule, dailyTrafficByRule, setSelfTestRule, renderTableRuleDailyTraffic, renderTableRuleTotalTraffic, renderTableRuleLatency, renderRuleEnabledSwitch, renderRuleActions, ruleColumnSettings, ruleSortingEnabled } = ctx;
+  const { compactLayout, hive, openRuleDiagnosis, isRuleSupported, getRuleProtocolKey, user, getRuleOwnerName, renderStatusDot, forwardGroupById, renderNotRunningReason, protocolUnsupportedLabel, renderAdminManagedBadge, personalGroupSortActive, toggleRuleSortByGroup, personalGroups, getRuleResourceName, renderRouteBadge, renderFailoverLineBadge, renderTableTransferEntry, renderTableTransferExit, totalTrafficByRule, dailyTrafficByRule, setSelfTestRule, renderTableRuleDailyTraffic, renderTableRuleTotalTraffic, renderTableRuleLatency, renderRuleEnabledSwitch, renderRuleActions, ruleColumnSettings, ruleSortingEnabled } = ctx;
   const ruleTableColumns: RuleTableColumn[] = [
     {
       key: "rule",
@@ -84,7 +86,11 @@ export function useRuleTableColumns(ctx: UseRuleTableColumnsContext): UseRuleTab
               {supported ? renderStatusDot(rule) : <StatusDot health="down" size="large" label={unsupportedProtocolTitle} />}
             </span>
             <div className="min-w-0 flex-1">
-              <span className="block truncate font-medium" title={rule.name} data-no-translate="">{rule.name}</span>
+              {hive ? (
+                <button type="button" className="hive-rule-name-button" title={rule.name} data-no-translate="" aria-label={`诊断 ${rule.name}：转发链路自测`} onClick={() => openRuleDiagnosis(rule)}>
+                  {rule.name}
+                </button>
+              ) : <span className="block truncate font-medium" title={rule.name} data-no-translate="">{rule.name}</span>}
               {compactLayout ? (
                 /* 精简的表：协议自己一列，名字下面挂类型标签（端口转发 / 隧道转发 / 转发链 / 转发组）和所属人 */
                 <span className="mt-0.5 flex min-w-0 items-center gap-1.5">
